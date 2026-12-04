@@ -24,10 +24,12 @@ import { BackHeader, Card } from "../../../../../src/components/ui";
 import { withSavedServiceTech } from "../../../../../src/lib/appSettings";
 import { withPrebroodLoggedHours } from "../../../../../src/lib/generator";
 import { getLatestGeneratorHours } from "../../../../../src/repos/data";
+import { checklistBottomPadding } from "../../../../../src/lib/serviceForms/commentsScroll";
 import { createPrebroodDraft, hydratePrebroodForm } from "../../../../../src/lib/serviceForms/defaults";
 import { formatServiceShortDate } from "../../../../../src/lib/serviceForms/format";
 import { applyLiveHouseMetrics, prefillHouseRows } from "../../../../../src/lib/serviceForms/prefill";
 import type { PrebroodForm } from "../../../../../src/lib/serviceForms/types";
+import { useKeyboardInset } from "../../../../../src/lib/useKeyboardInset";
 import {
   readInProgressDraft,
   useAutosaveServiceFormDraft,
@@ -76,6 +78,7 @@ export default function PrebroodChecklistScreen() {
     });
   });
   const scrollRef = useRef<ScrollViewType>(null);
+  const keyboardInset = useKeyboardInset();
   useAutosaveServiceFormDraft(farmId, "prebrood", form, !existing && !saving);
   useRefreshDraftHouseMetrics(farmId, !existing && !saving, setForm);
 
@@ -117,7 +120,11 @@ export default function PrebroodChecklistScreen() {
       >
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={[styles.content, { paddingBottom: 280 }]}
+        style={styles.screen}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: checklistBottomPadding(Platform.OS, keyboardInset) },
+        ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets={Platform.OS !== "web"}

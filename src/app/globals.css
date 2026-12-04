@@ -80,6 +80,12 @@ textarea::placeholder {
   -webkit-text-fill-color: #a8a29e;
 }
 
+/* Comments sits at the bottom of a checklist. While it is focused, leave
+   enough page below it to scroll the box clear of the phone keyboard. */
+html[data-checklist-comment] [data-checklist] {
+  padding-bottom: max(5rem, 50vh);
+}
+
 h1,
 h2,
 .brand {

@@ -4,6 +4,8 @@ import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  assumedKeyboardHeight,
+  bandForFocusedField,
   fieldBand,
   fieldScrollDelta,
   focusScrollDelta,
@@ -72,6 +74,64 @@ describe("fieldScrollDelta", () => {
     assert.equal(fieldScrollDelta(tall), 0);
     assert.equal(fieldScrollDelta({ ...tall, rectTop: -30, rectBottom: 690 }), -42);
     assert.equal(fieldScrollDelta({ rectTop: 640, rectBottom: 1360, ...phone }), 628);
+  });
+
+  it("lifts the bottom of a tall comments box above an open keyboard", () => {
+    const keyboard = { viewHeight: 420, topPad: 12, bottomPad: 16 };
+    assert.equal(fieldScrollDelta({ rectTop: 40, rectBottom: 520, ...keyboard }), 116);
+    assert.equal(fieldScrollDelta({ rectTop: -80, rectBottom: 404, ...keyboard }), 0);
+    assert.equal(fieldScrollDelta({ rectTop: -80, rectBottom: 500, ...keyboard }), 96);
+  });
+});
+
+describe("bandForFocusedField", () => {
+  it("reserves a phone keyboard for comments when the viewport does not shrink", () => {
+    const band = bandForFocusedField({
+      innerHeight: 800,
+      visualHeight: 800,
+      visualOffsetTop: 0,
+      tag: "TEXTAREA",
+      coarsePointer: true,
+    });
+    assert.equal(band.bottomPad, 16);
+    assert.equal(band.viewHeight, 800 - assumedKeyboardHeight(800));
+    assert.equal(
+      focusScrollDelta({
+        rectTop: 560,
+        rectBottom: 670,
+        anchorTop: 560,
+        anchorBottom: 670,
+        ...band,
+      }),
+      670 - (band.viewHeight - band.bottomPad),
+    );
+  });
+
+  it("leaves single-line boxes and desktop comments on the reported band", () => {
+    const closed = {
+      innerHeight: 800,
+      visualHeight: 800,
+      visualOffsetTop: 0,
+    };
+    assert.deepEqual(
+      bandForFocusedField({ ...closed, tag: "INPUT", coarsePointer: true }),
+      fieldBand(closed),
+    );
+    assert.deepEqual(
+      bandForFocusedField({ ...closed, tag: "TEXTAREA", coarsePointer: false }),
+      fieldBand(closed),
+    );
+  });
+
+  it("uses the shrunk visual viewport instead of guessing a second keyboard", () => {
+    const metrics = {
+      innerHeight: 800,
+      visualHeight: 420,
+      visualOffsetTop: 0,
+      tag: "TEXTAREA",
+      coarsePointer: true,
+    };
+    assert.deepEqual(bandForFocusedField(metrics), fieldBand(metrics));
   });
 });
 
@@ -142,6 +202,8 @@ describe("checklist field chrome", () => {
     assert.match(globals, /textarea::placeholder \{\s*color:\s*#a8a29e;/);
     assert.match(globals, /overflow-x:\s*clip/);
     assert.doesNotMatch(globals, /overflow-x:\s*hidden/);
+    assert.match(globals, /html\[data-checklist-comment\] \[data-checklist\]/);
+    assert.match(globals, /padding-bottom:\s*max\(5rem,\s*50vh\)/);
     assert.match(layout, /HoldFocusedField/);
     assert.match(layout, /interactiveWidget:\s*"overlays-content"/);
     for (const rel of [

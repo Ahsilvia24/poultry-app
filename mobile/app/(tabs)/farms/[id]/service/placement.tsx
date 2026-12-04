@@ -25,6 +25,7 @@ import {
 } from "../../../../../src/components/serviceForms/fields";
 import { BackHeader, Card } from "../../../../../src/components/ui";
 import { withSavedServiceTech } from "../../../../../src/lib/appSettings";
+import { checklistBottomPadding } from "../../../../../src/lib/serviceForms/commentsScroll";
 import { createPlacementDraft } from "../../../../../src/lib/serviceForms/defaults";
 import {
   CFM_FT2_MIN_VENT_LABEL,
@@ -39,6 +40,7 @@ import {
   prefillHouseRows,
 } from "../../../../../src/lib/serviceForms/prefill";
 import type { PlacementForm } from "../../../../../src/lib/serviceForms/types";
+import { useKeyboardInset } from "../../../../../src/lib/useKeyboardInset";
 import {
   readInProgressDraft,
   useAutosaveServiceFormDraft,
@@ -102,6 +104,7 @@ export default function PlacementChecklistScreen() {
   });
   const [optionPicker, setOptionPicker] = useState<"date" | "week" | null>(null);
   const scrollRef = useRef<ScrollViewType>(null);
+  const keyboardInset = useKeyboardInset();
   useAutosaveServiceFormDraft(farmId, "placement", form, !existing && !saving);
   useRefreshDraftHouseMetrics(farmId, !existing && !saving, setForm);
 
@@ -147,7 +150,11 @@ export default function PlacementChecklistScreen() {
       >
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={[styles.content, { paddingBottom: 280 }]}
+        style={styles.screen}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: checklistBottomPadding(Platform.OS, keyboardInset) },
+        ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets={Platform.OS !== "web"}

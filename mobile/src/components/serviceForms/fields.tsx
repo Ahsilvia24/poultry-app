@@ -1,5 +1,14 @@
-import { Platform, Pressable, Text, TextInput, View, type ScrollView, type TextInputProps } from "react-native";
-import { useRef } from "react";
+import {
+  Keyboard,
+  Platform,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+  type ScrollView,
+  type TextInputProps,
+} from "react-native";
+import { useEffect, useRef } from "react";
 import { colors, styles } from "../../theme";
 import {
   commentsScrollYForFocus,
@@ -430,6 +439,7 @@ export function CommentsField({
   scrollRef: React.RefObject<ScrollView | null>;
 }) {
   const sectionY = useRef(0);
+  const commentsFocused = useRef(false);
 
   function pinCommentsToVisibleTop() {
     if (Platform.OS === "web" && typeof window !== "undefined" && window.scrollY) {
@@ -441,7 +451,36 @@ export function CommentsField({
     });
   }
 
+  useEffect(() => {
+    let timers: ReturnType<typeof setTimeout>[] = [];
+    const later = () => {
+      if (!commentsFocused.current) return;
+      for (const id of timers) clearTimeout(id);
+      pinCommentsToVisibleTop();
+      // The keyboard's own scroll-into-view lands after will-show and covers
+      // the multiline box. Pin again once that settles.
+      timers = [
+        setTimeout(pinCommentsToVisibleTop, 60),
+        setTimeout(pinCommentsToVisibleTop, 320),
+        setTimeout(pinCommentsToVisibleTop, 520),
+      ];
+    };
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const show = Keyboard.addListener(showEvent, later);
+    const hide = Keyboard.addListener(hideEvent, () => {
+      for (const id of timers) clearTimeout(id);
+      timers = [];
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+      for (const id of timers) clearTimeout(id);
+    };
+  }, [scrollRef]);
+
   function focusComments() {
+    commentsFocused.current = true;
     // Native iOS: pin under the header after KeyboardAvoidingView settles.
     // Safari: wait for the visual viewport (keyboard) so we do not park
     // Comments above the visible screen.
@@ -452,11 +491,14 @@ export function CommentsField({
     const vv = window.visualViewport;
     if (!vv) return;
     const onViewport = () => {
-      pinCommentsToVisibleTop();
-      vv.removeEventListener("resize", onViewport);
+      if (commentsFocused.current) pinCommentsToVisibleTop();
     };
     vv.addEventListener("resize", onViewport);
-    setTimeout(() => vv.removeEventListener("resize", onViewport), 1200);
+    vv.addEventListener("scroll", onViewport);
+    setTimeout(() => {
+      vv.removeEventListener("resize", onViewport);
+      vv.removeEventListener("scroll", onViewport);
+    }, 1200);
   }
 
   return (
@@ -488,8 +530,18 @@ export function CommentsField({
           placeholderTextColor="#a8a29e"
           multiline
           onFocus={focusComments}
+          onBlur={() => {
+            commentsFocused.current = false;
+          }}
+          onContentSizeChange={() => {
+            if (commentsFocused.current) pinCommentsToVisibleTop();
+          }}
           textAlignVertical="top"
-          style={[styles.input, { minHeight: 110, paddingTop: 10, marginBottom: 0 }]}
+          scrollEnabled
+          style={[
+            styles.input,
+            { minHeight: 110, maxHeight: 220, paddingTop: 10, marginBottom: 0 },
+          ]}
         />
       </View>
     </View>
