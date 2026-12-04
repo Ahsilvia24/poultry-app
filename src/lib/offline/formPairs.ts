@@ -46,6 +46,36 @@ export function localCreatedFlockId(farmId: string, flockNumber: string) {
   return `${farmId}-flock-${slug || "1"}`;
 }
 
+export function nextLocalFlockId(
+  existingIds: ReadonlySet<string>,
+  farmId: string,
+  flockNumber: string,
+  placementDate?: string | null,
+) {
+  const farmSlug = farmId.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "farm";
+  const flockSlug = flockNumber.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "1";
+  const dateSlug = (placementDate ?? "").slice(0, 10).replace(/[^0-9]+/g, "");
+  const base = dateSlug
+    ? `local-flock-${farmSlug}-${flockSlug}-${dateSlug}`
+    : `local-flock-${farmSlug}-${flockSlug}`;
+  if (!existingIds.has(base)) return base;
+  let suffix = 2;
+  while (existingIds.has(`${base}-${suffix}`)) suffix += 1;
+  return `${base}-${suffix}`;
+}
+
+export function nextLocalHouseFlockId(
+  existingIds: ReadonlySet<string>,
+  flockId: string,
+  houseId: string,
+) {
+  const base = localCreatedHouseFlockId(flockId, houseId);
+  if (!existingIds.has(base)) return base;
+  let suffix = 2;
+  while (existingIds.has(`${base}-${suffix}`)) suffix += 1;
+  return `${base}-${suffix}`;
+}
+
 export function localImportFarmId(key: string) {
   const slug = key.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
   return `local-import-${slug || "farm"}`;

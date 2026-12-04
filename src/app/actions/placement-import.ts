@@ -2,6 +2,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { calendarDaysBetween } from "@/lib/app-calendar";
 import { requireUser } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
 import { matchPlacementFarmGroups } from "@/lib/placement-import/match";
@@ -73,10 +74,12 @@ async function buildServerImportGraph(keysByFarmId: Map<string, string>): Promis
         orderBy: { houseNumber: "asc" },
       },
       flocks: {
-        where: { deletedAt: null },
+        where: { deletedAt: null, flockStatus: "ACTIVE" },
         select: {
           id: true,
           flockNumber: true,
+          flockStatus: true,
+          placementDate: true,
           houseFlocks: { select: { id: true, houseId: true } },
         },
       },
@@ -92,6 +95,8 @@ async function buildServerImportGraph(keysByFarmId: Map<string, string>): Promis
       flocks: farm.flocks.map((flock) => ({
         id: flock.id,
         flockNumber: flock.flockNumber,
+        flockStatus: flock.flockStatus,
+        placementDate: dateKeyFromDb(flock.placementDate),
         houseFlocks: flock.houseFlocks,
       })),
     })),
@@ -332,10 +337,23 @@ export async function applyPlacementImportAction(input: {
         touchedFlockIds.add(occupied.flockId);
         continue;
       }
-      let target = await prisma.flock.findFirst({
+      const activeCandidates = await prisma.flock.findMany({
         where: { farmId, flockStatus: "ACTIVE", deletedAt: null },
+        include: { _count: { select: { houseFlocks: true } } },
         orderBy: { placementDate: "asc" },
       });
+      let target = null as (typeof activeCandidates)[number] | null;
+      let bestGap = Number.POSITIVE_INFINITY;
+      for (const candidate of activeCandidates) {
+        const placeKey = dateKeyFromDb(candidate.placementDate);
+        const gap = placeKey ? Math.abs(calendarDaysBetween(placeKey, row.datePlaced)) : 0;
+        if (candidate._count.houseFlocks === 0 || gap <= 14) {
+          if (gap < bestGap) {
+            target = candidate;
+            bestGap = gap;
+          }
+        }
+      }
       const priorTargetPlace = target ? dateKeyFromDb(target.placementDate) : null;
       const nextCatchKey = target
         ? resolveCatchAfterPlacementChange({

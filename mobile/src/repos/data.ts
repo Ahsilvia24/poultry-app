@@ -1,5 +1,5 @@
 import { getDb } from "../db";
-import { newId, todayKey, addDaysKey, dateKeyInAppZone } from "../lib/ids";
+import { newId, todayKey, addDaysKey, dateKeyInAppZone, daysBetween } from "../lib/ids";
 import { planAttachMissingHousesToActiveFlock } from "../lib/attachHouseToActiveFlock";
 import {
   canRestorePastFlock,
@@ -3387,17 +3387,35 @@ export function importPlacementRows(input: {
         continue;
       }
 
-      let target = getDb().getFirstSync<{
+      const activeFlocks = getDb().getAllSync<{
         id: string;
         placement_date: string;
         projected_catch_date: string | null;
+        house_count: number;
       }>(
-        `SELECT id, placement_date, projected_catch_date FROM flocks
-         WHERE farm_id = ? AND flock_status = 'ACTIVE'
-         ORDER BY placement_date ASC
-         LIMIT 1`,
+        `SELECT f.id, f.placement_date, f.projected_catch_date,
+                (SELECT COUNT(*) FROM house_flocks hf WHERE hf.flock_id = f.id) as house_count
+         FROM flocks f
+         WHERE f.farm_id = ? AND f.flock_status = 'ACTIVE'
+         ORDER BY f.placement_date ASC`,
         [farmId],
       );
+      let target: {
+        id: string;
+        placement_date: string;
+        projected_catch_date: string | null;
+      } | null = null;
+      let bestGap = Number.POSITIVE_INFINITY;
+      for (const candidate of activeFlocks) {
+        const placeKey = candidate.placement_date?.trim() || "";
+        const gap = placeKey ? Math.abs(daysBetween(placeKey, row.datePlaced)) : 0;
+        if (candidate.house_count === 0 || gap <= 14) {
+          if (gap < bestGap) {
+            target = candidate;
+            bestGap = gap;
+          }
+        }
+      }
       const priorTargetPlace = target?.placement_date ?? null;
       const nextCatch = target
         ? resolveCatchAfterPlacementChange({

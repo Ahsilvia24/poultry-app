@@ -151,10 +151,17 @@ export type ImportEntityGraph = {
     flocks: Array<{
       id: string;
       flockNumber: string;
+      flockStatus?: string;
+      placementDate?: string;
       houseFlocks: Array<{ id: string; houseId: string }>;
     }>;
   }>;
 };
+
+function flockStatusCompatible(localStatus?: string, serverStatus?: string) {
+  if (!localStatus || !serverStatus) return true;
+  return localStatus.toUpperCase() === serverStatus.toUpperCase();
+}
 
 export function aliasesFromImportGraph(
   local: ImportEntityGraph | undefined,
@@ -188,12 +195,27 @@ export function aliasesFromImportGraph(
       }
     }
 
+    const usedServerFlockIds = new Set<string>();
     for (const localFlock of localFarm.flocks) {
-      const serverFlock = serverFarm.flocks.find(
+      const candidates = serverFarm.flocks.filter(
         (flock) =>
-          flock.flockNumber.trim().toUpperCase() === localFlock.flockNumber.trim().toUpperCase(),
+          !usedServerFlockIds.has(flock.id) &&
+          flockStatusCompatible(localFlock.flockStatus, flock.flockStatus),
       );
+      const localNumber = localFlock.flockNumber.trim().toUpperCase();
+      const localPlace = localFlock.placementDate?.slice(0, 10) ?? "";
+      const serverFlock =
+        candidates.find((flock) => flock.id === localFlock.id) ??
+        (localPlace
+          ? candidates.find(
+              (flock) =>
+                flock.flockNumber.trim().toUpperCase() === localNumber &&
+                (flock.placementDate?.slice(0, 10) ?? "") === localPlace,
+            )
+          : undefined) ??
+        candidates.find((flock) => flock.flockNumber.trim().toUpperCase() === localNumber);
       if (!serverFlock) continue;
+      usedServerFlockIds.add(serverFlock.id);
       if (localFlock.id !== serverFlock.id) aliases[localFlock.id] = serverFlock.id;
       for (const localHf of localFlock.houseFlocks) {
         const serverHouseId = resolveAlias(aliases, localHf.houseId);
@@ -220,6 +242,8 @@ export function inferImportGraphFromSnapshot(
       id: string;
       farmId: string;
       flockNumber: string;
+      flockStatus?: string;
+      placementDate?: string;
       deletedAt: string | null;
     }>;
     houseFlocks: Array<{ id: string; flockId: string; houseId: string }>;
@@ -242,7 +266,12 @@ export function inferImportGraphFromSnapshot(
           row.farmName.trim().toUpperCase() === group.farmName.trim().toUpperCase(),
       );
     if (!farm) continue;
-    const flocks = snapshot.flocks.filter((flock) => flock.farmId === farm.id && !flock.deletedAt);
+    const flocks = snapshot.flocks.filter(
+      (flock) =>
+        flock.farmId === farm.id &&
+        !flock.deletedAt &&
+        (!flock.flockStatus || flock.flockStatus === "ACTIVE"),
+    );
     farms.push({
       key: group.key,
       farmId: farm.id,
@@ -254,6 +283,8 @@ export function inferImportGraphFromSnapshot(
       flocks: flocks.map((flock) => ({
         id: flock.id,
         flockNumber: flock.flockNumber,
+        ...(flock.flockStatus ? { flockStatus: flock.flockStatus } : {}),
+        ...(flock.placementDate ? { placementDate: flock.placementDate.slice(0, 10) } : {}),
         houseFlocks: snapshot.houseFlocks
           .filter((hf) => hf.flockId === flock.id)
           .map((hf) => ({ id: hf.id, houseId: hf.houseId })),

@@ -13,6 +13,7 @@ import {
   weeklyMortalityByPlacement,
 } from "@/lib/mortality/calculations";
 import { asDate, asDateKey, asDateRequired, localNoonFromKey } from "@/lib/offline/dates";
+import { repairDuplicateFlockIds } from "@/lib/offline/repairFlockIds";
 import { indexHouseFlocksByHouseId } from "@/lib/mortalityHouses";
 import type { OfflineSnapshot } from "@/lib/offline/types";
 import { scheduleCatchDateKey } from "@/lib/placement-import/catchDate";
@@ -145,9 +146,10 @@ export type FarmDetailModel = {
 };
 
 export function selectFarmDetail(
-  snapshot: OfflineSnapshot,
+  rawSnapshot: OfflineSnapshot,
   farmId: string,
 ): FarmDetailModel | null {
+  const snapshot = repairDuplicateFlockIds(rawSnapshot).snapshot;
   const farm = snapshot.farms.find((row) => row.id === farmId && !row.deletedAt);
   if (!farm) return null;
 

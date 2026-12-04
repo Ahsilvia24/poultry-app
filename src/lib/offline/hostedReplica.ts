@@ -3,6 +3,7 @@ import { snapshotHasFarmGraph } from "@/lib/offline/hasFarmGraph";
 import { jsonSafe } from "@/lib/offline/json";
 import { normalizeOwnerEmail } from "@/lib/offline/ownerEmail";
 import { farmCountInSnapshot } from "@/lib/offline/phoneBackup";
+import { repairDuplicateFlockIds } from "@/lib/offline/repairFlockIds";
 import { getDurableReplica, putDurableReplica } from "@/lib/offline/replicaStore";
 import type { OfflineSnapshot } from "@/lib/offline/types";
 
@@ -77,8 +78,9 @@ export async function saveHostedReplica(
 ): Promise<OfflineSnapshot | null> {
   const owner = normalizeOwnerEmail(email);
   if (!owner.includes("@") || !snapshotHasFarmGraph(snapshot)) return null;
+  const cleaned = repairDuplicateFlockIds(snapshot).snapshot;
   const stored = jsonSafe({
-    ...snapshot,
+    ...cleaned,
     userEmail: owner,
     pulledAt: new Date().toISOString(),
   });
@@ -86,8 +88,9 @@ export async function saveHostedReplica(
   if (!(await putDurableReplica(key, stored))) return null;
   const readBack = await getDurableReplica(key);
   if (!readBack || !websiteHasPhoneFarms(stored, readBack)) return null;
-  cacheHostedReplica(owner, readBack);
-  return readBack;
+  const repairedReadBack = repairDuplicateFlockIds(readBack).snapshot;
+  cacheHostedReplica(owner, repairedReadBack);
+  return repairedReadBack;
 }
 
 export async function loadHostedReplica(email: string): Promise<OfflineSnapshot | null> {
@@ -95,9 +98,10 @@ export async function loadHostedReplica(email: string): Promise<OfflineSnapshot 
   if (!owner.includes("@")) return null;
   const key = replicaKey(owner);
   const cached = memory.get(key);
-  if (cached && snapshotHasFarmGraph(cached)) return cached;
+  if (cached && snapshotHasFarmGraph(cached)) return repairDuplicateFlockIds(cached).snapshot;
   const durable = await getDurableReplica(key);
   if (!durable || !snapshotHasFarmGraph(durable)) return null;
-  cacheHostedReplica(owner, durable);
-  return durable;
+  const repaired = repairDuplicateFlockIds(durable).snapshot;
+  cacheHostedReplica(owner, repaired);
+  return repaired;
 }
