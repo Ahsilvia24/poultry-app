@@ -1,3 +1,4 @@
+import { calendarDaysBetween } from "@/lib/app-calendar";
 import {
   addCatchHouseNumber,
   sortUpcomingCatchRows,
@@ -8,11 +9,12 @@ import { daysSincePlacement } from "@/lib/mortality/calculations";
 import { farmGroupKey as catchFarmGroupKey } from "@/lib/catch-import/parse";
 import type { CatchRow } from "@/lib/catch-import/types";
 import {
-  localCreatedFlockId,
-  localCreatedHouseFlockId,
   localCreatedHouseId,
   localImportFarmId,
+  nextLocalFlockId,
+  nextLocalHouseFlockId,
 } from "@/lib/offline/formPairs";
+import { repairDuplicateFlockIds } from "@/lib/offline/repairFlockIds";
 import type { ImportEntityGraph } from "@/lib/offline/remapIds";
 import { asDateKey, localNoonFromKey } from "@/lib/offline/dates";
 import { clearFollowUpCompletionsForFlocks } from "@/lib/offline/followUpCompletions";
@@ -120,7 +122,10 @@ function emptyFarm(
   };
 }
 
+const SAME_FLOCK_PLACEMENT_WINDOW_DAYS = 14;
+
 function emptyFlock(
+  id: string,
   farmId: string,
   flockNumber: string,
   placementDate: string,
@@ -128,7 +133,7 @@ function emptyFlock(
   targetMarketAge?: number | null,
 ): OfflineFlockRef {
   return {
-    id: localCreatedFlockId(farmId, flockNumber),
+    id,
     farmId,
     flockNumber,
     flockStatus: "ACTIVE",
@@ -141,18 +146,29 @@ function emptyFlock(
   };
 }
 
-function activeFlockOnFarm(
+function activeFlockForPlacementRow(
   flocks: OfflineFlockRef[],
+  houseFlocks: OfflineHouseFlock[],
   farmId: string,
-  flockId?: string,
+  datePlaced: string,
 ) {
-  return flocks.find(
-    (flock) =>
-      flock.farmId === farmId &&
-      flock.flockStatus === "ACTIVE" &&
-      !flock.deletedAt &&
-      (flockId == null || flock.flockNumber === flockId),
+  const candidates = flocks.filter(
+    (flock) => flock.farmId === farmId && flock.flockStatus === "ACTIVE" && !flock.deletedAt,
   );
+  let best: OfflineFlockRef | undefined;
+  let bestGap = Number.POSITIVE_INFINITY;
+  for (const flock of candidates) {
+    const hasHouses = houseFlocks.some((hf) => hf.flockId === flock.id);
+    const placeKey = asDateKey(flock.placementDate) ?? flock.placementDate.slice(0, 10);
+    const gap = placeKey ? Math.abs(calendarDaysBetween(placeKey, datePlaced)) : 0;
+    if (!hasHouses || gap <= SAME_FLOCK_PLACEMENT_WINDOW_DAYS) {
+      if (gap < bestGap) {
+        best = flock;
+        bestGap = gap;
+      }
+    }
+  }
+  return best;
 }
 
 function selectedKeys(selections: ImportSelection[]) {
@@ -347,7 +363,7 @@ function patchDashboardCatchDates(
 }
 
 export function applyPlacementToSnapshot(
-  snapshot: OfflineSnapshot,
+  rawSnapshot: OfflineSnapshot,
   input: { selections: ImportSelection[]; rows: PlacementRow[] },
 ): PlacementApplyLocalResult {
   const rows = input.rows ?? [];
@@ -355,6 +371,7 @@ export function applyPlacementToSnapshot(
   const keys = selectedKeys(input.selections);
   if (keys.size === 0) return { ok: false, error: "Select at least one farm to import." };
 
+  const snapshot = repairDuplicateFlockIds(rawSnapshot).snapshot;
   const selectedRows = rows.filter((row) => keys.has(placementFarmGroupKey(row.farmCode, row.farmName)));
   const byFarm = groupBy(selectedRows, (row) => placementFarmGroupKey(row.farmCode, row.farmName));
   const farmEntries = Array.from(byFarm.entries());
@@ -371,6 +388,8 @@ export function applyPlacementToSnapshot(
   let houses = snapshot.houses.slice();
   let flocks = snapshot.flocks.slice();
   let houseFlocks = snapshot.houseFlocks.slice();
+  const usedFlockIds = new Set(flocks.map((flock) => flock.id));
+  const usedHouseFlockIds = new Set(houseFlocks.map((hf) => hf.id));
   let createdFarms = 0;
   let updatedNames = 0;
   let createdFlocks = 0;
@@ -445,13 +464,22 @@ export function applyPlacementToSnapshot(
       if (!houseId) continue;
       const occupied = houseFlocks.find((hf) => {
         if (hf.houseId !== houseId) return false;
-        const flock = flocks.find((item) => item.id === hf.flockId);
-        return Boolean(
-          flock && flock.farmId === farmId && flock.flockStatus === "ACTIVE" && !flock.deletedAt,
+        return flocks.some(
+          (item) =>
+            item.id === hf.flockId &&
+            item.farmId === farmId &&
+            item.flockStatus === "ACTIVE" &&
+            !item.deletedAt,
         );
       });
       if (occupied) {
-        const flock = flocks.find((item) => item.id === occupied.flockId);
+        const flock = flocks.find(
+          (item) =>
+            item.id === occupied.flockId &&
+            item.farmId === farmId &&
+            item.flockStatus === "ACTIVE" &&
+            !item.deletedAt,
+        );
         const previousPlacement =
           asDateKey(occupied.placementDate) ||
           (flock ? asDateKey(flock.placementDate) : null) ||
@@ -484,7 +512,7 @@ export function applyPlacementToSnapshot(
         touchedFlockIds.add(occupied.flockId);
         continue;
       }
-      let target = activeFlockOnFarm(flocks, farmId);
+      let target = activeFlockForPlacementRow(flocks, houseFlocks, farmId, row.datePlaced);
       const priorTargetPlace = target
         ? asDateKey(target.placementDate) ?? target.placementDate.slice(0, 10)
         : null;
@@ -497,7 +525,10 @@ export function applyPlacementToSnapshot(
           })
         : defaultCatchDateKey(row.datePlaced, marketAge);
       if (!target) {
+        const newFlockId = nextLocalFlockId(usedFlockIds, farmId, row.flockId, row.datePlaced);
+        usedFlockIds.add(newFlockId);
         target = emptyFlock(
+          newFlockId,
           farmId,
           row.flockId,
           row.datePlaced,
@@ -509,10 +540,12 @@ export function applyPlacementToSnapshot(
       } else if (priorTargetPlace && priorTargetPlace !== row.datePlaced) {
         placeChangedFlockIds.add(target.id);
       }
+      const newHfId = nextLocalHouseFlockId(usedHouseFlockIds, target.id, houseId);
+      usedHouseFlockIds.add(newHfId);
       houseFlocks = [
         ...houseFlocks,
         {
-          id: localCreatedHouseFlockId(target.id, houseId),
+          id: newHfId,
           flockId: target.id,
           houseId,
           placedBirdCount: row.numberSent,
@@ -548,7 +581,9 @@ export function applyPlacementToSnapshot(
     touchedFarmIds.push(farmId);
     const farm = farms.find((row) => row.id === farmId);
     if (farm) {
-      const farmFlocks = flocks.filter((flock) => flock.farmId === farmId && !flock.deletedAt);
+      const farmFlocks = flocks.filter(
+        (flock) => flock.farmId === farmId && flock.flockStatus === "ACTIVE" && !flock.deletedAt,
+      );
       graphFarms.push({
         key,
         farmId,
@@ -560,6 +595,8 @@ export function applyPlacementToSnapshot(
         flocks: farmFlocks.map((flock) => ({
           id: flock.id,
           flockNumber: flock.flockNumber,
+          flockStatus: flock.flockStatus,
+          placementDate: asDateKey(flock.placementDate) ?? flock.placementDate.slice(0, 10),
           houseFlocks: houseFlocks
             .filter((hf) => hf.flockId === flock.id)
             .map((hf) => ({ id: hf.id, houseId: hf.houseId })),
@@ -596,13 +633,14 @@ export function applyPlacementToSnapshot(
 }
 
 export function applyCatchToSnapshot(
-  snapshot: OfflineSnapshot,
+  rawSnapshot: OfflineSnapshot,
   input: { selections: ImportSelection[]; rows: CatchRow[] },
 ): CatchApplyLocalResult {
   const rows = input.rows ?? [];
   if (!rows.length) return { ok: false, error: "Parsed catch data missing. Upload and preview again." };
   const keys = selectedKeys(input.selections);
   if (keys.size === 0) return { ok: false, error: "Select at least one farm to import." };
+  const snapshot = repairDuplicateFlockIds(rawSnapshot).snapshot;
   const renameKeys = new Set(
     input.selections.filter((row) => row.selected && row.renameToImportedName).map((row) => row.key),
   );

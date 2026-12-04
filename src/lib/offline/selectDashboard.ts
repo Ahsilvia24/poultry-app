@@ -18,6 +18,7 @@ import {
   labelsMatch,
 } from "@/lib/offline/followUpCompletions";
 import { snapshotHasFarmGraph } from "@/lib/offline/hasFarmGraph";
+import { repairDuplicateFlockIds } from "@/lib/offline/repairFlockIds";
 import type { OfflineFlockRef, OfflineScheduleExtra, OfflineSnapshot } from "@/lib/offline/types";
 import { lastServiceReportDateKey } from "@/lib/lastChecklistDate";
 import { isManualLfoFarm } from "@/lib/lfo/manualFarm";
@@ -567,7 +568,8 @@ export function selectDashboard(
   const source = snapshot?.dashboard ?? fallback ?? null;
   const timeZone = resolveAppTimeZone(snapshot?.settings?.appTimeZone);
   if (snapshotHasFarmGraph(snapshot)) {
-    return rebuildDashboardScheduleFromReplica(snapshot, source, fallback, board);
+    const clean = repairDuplicateFlockIds(snapshot).snapshot;
+    return rebuildDashboardScheduleFromReplica(clean, source, fallback, board);
   }
   if (!source) return null;
   return resplitDashboardSchedule(source, appTodayKey(undefined, timeZone));

@@ -1,6 +1,7 @@
 import { appTodayKey } from "@/lib/app-calendar";
 import { resolveAppTimeZone } from "@/lib/app-time-zones";
 import { asDateKey } from "@/lib/offline/dates";
+import { repairDuplicateFlockIds } from "@/lib/offline/repairFlockIds";
 import type { OfflineSnapshot } from "@/lib/offline/types";
 import { listMortalityHouses } from "@/lib/mortalityHouses";
 import type { MortalityFarmPayload } from "@/components/MortalityEntryForm";
@@ -8,10 +9,11 @@ import { isManualLfoFarm } from "@/lib/lfo/manualFarm";
 import { isVisitPlaceFarm } from "@/lib/visits/visitPlace";
 
 export function selectMortality(
-  snapshot: OfflineSnapshot,
+  rawSnapshot: OfflineSnapshot,
   initialFarmId?: string | null,
   initialHouseFlockId?: string | null,
 ) {
+  const snapshot = repairDuplicateFlockIds(rawSnapshot).snapshot;
   const timeZone = resolveAppTimeZone(snapshot.settings?.appTimeZone);
   const farms: MortalityFarmPayload[] = (snapshot.farms ?? [])
     .filter((farm) => farm.isActive && !farm.deletedAt && !isVisitPlaceFarm(farm) && !isManualLfoFarm(farm))

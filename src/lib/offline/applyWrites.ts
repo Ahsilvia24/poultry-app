@@ -14,9 +14,9 @@ import {
 } from "@/lib/offline/followUpCompletions";
 import {
   isLocalRecordId,
-  localCreatedHouseFlockId,
   localCreatedHouseId,
   localRecordId,
+  nextLocalHouseFlockId,
 } from "@/lib/offline/formPairs";
 import { isServiceFormKind } from "@/lib/serviceForms/stored";
 import type { AnyServiceForm } from "@/lib/serviceForms/types";
@@ -1206,19 +1206,24 @@ export function applyFormWrite(snapshot: OfflineSnapshot, write: OfflineFormWrit
       const alreadyOnFlock = new Set(
         snapshot.houseFlocks.filter((hf) => hf.flockId === flockId).map((hf) => hf.houseId),
       );
+      const usedHouseFlockIds = new Set(snapshot.houseFlocks.map((hf) => hf.id));
       const nextHouseFlocks = [
         ...snapshot.houseFlocks,
         ...openPlacements
           .filter((row) => !alreadyOnFlock.has(row.houseId))
-          .map((row) => ({
-            id: localCreatedHouseFlockId(flockId, row.houseId),
-            flockId,
-            houseId: row.houseId,
-            placedBirdCount: row.placedBirdCount,
-            placementDate: placementDate.slice(0, 10),
-            catchDate,
-            catchTime: null,
-          })),
+          .map((row) => {
+            const id = nextLocalHouseFlockId(usedHouseFlockIds, flockId, row.houseId);
+            usedHouseFlockIds.add(id);
+            return {
+              id,
+              flockId,
+              houseId: row.houseId,
+              placedBirdCount: row.placedBirdCount,
+              placementDate: placementDate.slice(0, 10),
+              catchDate,
+              catchTime: null,
+            };
+          }),
       ];
 
       return { ...snapshot, flocks: nextFlocks, houseFlocks: nextHouseFlocks };

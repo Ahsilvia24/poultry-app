@@ -24,6 +24,7 @@ import { normalizeOwnerEmail } from "@/lib/offline/ownerEmail";
 import { pickPersonName } from "@/lib/person-name";
 import { unlockPhoneOwner } from "@/lib/offline/phoneUnlock";
 import { seedAndMergeFollowUpCompletions } from "@/lib/offline/followUpCompletions";
+import { repairDuplicateFlockIds } from "@/lib/offline/repairFlockIds";
 import { seedAndMergeServiceForms } from "@/lib/offline/serviceForms";
 import { uploadLeftoverWrites } from "@/lib/offline/uploadLeftoverWrites";
 import { applyFormWrite, coalesceFormWrite } from "@/lib/offline/applyWrites";
@@ -107,10 +108,12 @@ export function OfflineProvider({
 
   const replaceSnapshot = useCallback((next: OfflineSnapshot) => {
     setSnapshot((current) => {
-      const merged = seedAndMergeServiceForms(
-        seedAndMergeFollowUpCompletions(next, current),
-        current,
-      );
+      const merged = repairDuplicateFlockIds(
+        seedAndMergeServiceForms(
+          seedAndMergeFollowUpCompletions(next, current),
+          current,
+        ),
+      ).snapshot;
       snapshotRef.current = merged;
       queuePersist(merged);
       return merged;
@@ -241,10 +244,15 @@ export function OfflineProvider({
           });
         }
         const storedAliases = await loadIdAliases(owner);
-        const seeded = local ? seedAndMergeFollowUpCompletions(local) : null;
+        const seededRaw = local ? seedAndMergeFollowUpCompletions(local) : null;
+        const repairedResult = seededRaw ? repairDuplicateFlockIds(seededRaw) : null;
+        const seeded = repairedResult?.snapshot ?? null;
         const writesAtLoad = phoneWrites.current;
         if (!cancelled) {
-          if (seeded && phoneWrites.current === writesAtLoad) snapshotRef.current = seeded;
+          if (seeded && phoneWrites.current === writesAtLoad) {
+            snapshotRef.current = seeded;
+            if (repairedResult?.repaired) queuePersist(seeded);
+          }
           setSnapshot((current) => {
             if (phoneWrites.current !== writesAtLoad && snapshotHasFarmGraph(current)) return current;
             if (phoneWrites.current !== writesAtLoad && snapshotHasFarmGraph(snapshotRef.current)) {
@@ -271,7 +279,7 @@ export function OfflineProvider({
     return () => {
       cancelled = true;
     };
-  }, [finishLoad, owner, ownerName, ownerUserId, rememberBackup]);
+  }, [finishLoad, owner, ownerName, ownerUserId, queuePersist, rememberBackup]);
 
   useEffect(() => {
     function onHide() {
