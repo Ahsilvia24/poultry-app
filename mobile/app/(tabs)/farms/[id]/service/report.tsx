@@ -26,6 +26,7 @@ import {
 import { TimeScrollPickerField } from "../../../../../src/components/TimeScrollPicker";
 import { BackHeader, Card } from "../../../../../src/components/ui";
 import { getTempCurveSeason, withSavedServiceTech } from "../../../../../src/lib/appSettings";
+import { checklistBottomPadding } from "../../../../../src/lib/serviceForms/commentsScroll";
 import { createServiceReportDraft } from "../../../../../src/lib/serviceForms/defaults";
 import {
   CFM_FT2_MIN_VENT_LABEL,
@@ -48,6 +49,7 @@ import {
 } from "../../../../../src/lib/serviceForms/prefill";
 import { recommendedTempLabel, type TempSeason } from "../../../../../src/lib/tools";
 import type { ServiceReportForm } from "../../../../../src/lib/serviceForms/types";
+import { useKeyboardInset } from "../../../../../src/lib/useKeyboardInset";
 import {
   readInProgressDraft,
   useAutosaveServiceFormDraft,
@@ -134,6 +136,7 @@ export default function ServiceReportScreen() {
   const [timePicker, setTimePicker] = useState<"date" | "on" | "off" | null>(null);
   const [optionPicker, setOptionPicker] = useState<"humidity" | "week" | null>(null);
   const scrollRef = useRef<ScrollViewType>(null);
+  const keyboardInset = useKeyboardInset();
   useAutosaveServiceFormDraft(farmId, "service_report", form, !existing && !saving);
   useRefreshDraftHouseMetrics(farmId, !existing && !saving, setForm);
 
@@ -186,7 +189,11 @@ export default function ServiceReportScreen() {
       >
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={[styles.content, { paddingBottom: 280 }]}
+        style={styles.screen}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: checklistBottomPadding(Platform.OS, keyboardInset) },
+        ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets={Platform.OS !== "web"}

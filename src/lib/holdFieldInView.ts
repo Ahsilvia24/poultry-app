@@ -52,9 +52,40 @@ export function fieldBand(metrics: {
 }
 
 /**
+ * Phone keyboards often cover the page without shrinking the visual viewport
+ * (home-screen Safari). Reserve that band for the comments box only.
+ */
+export function assumedKeyboardHeight(innerHeight: number) {
+  return Math.max(280, Math.min(520, Math.round(innerHeight * 0.46)));
+}
+
+export function bandForFocusedField(metrics: {
+  innerHeight: number;
+  visualHeight: number | null;
+  visualOffsetTop: number;
+  tag: string;
+  coarsePointer: boolean;
+}): { viewHeight: number; topPad: number; bottomPad: number } {
+  const reported = fieldBand(metrics);
+  const visualHeight =
+    metrics.visualHeight == null || metrics.visualHeight <= 0
+      ? metrics.innerHeight
+      : metrics.visualHeight;
+  const viewportShrank = metrics.innerHeight - visualHeight > FIELD_KEYBOARD_LIFT_PX;
+  if (viewportShrank || reported.bottomPad === FIELD_KEYBOARD_BOTTOM_PAD) return reported;
+  if (metrics.tag.toLowerCase() !== "textarea" || !metrics.coarsePointer) return reported;
+  const keyboard = assumedKeyboardHeight(metrics.innerHeight);
+  return {
+    viewHeight: Math.max(0, metrics.innerHeight - keyboard),
+    topPad: FIELD_TOP_PAD,
+    bottomPad: FIELD_KEYBOARD_BOTTOM_PAD,
+  };
+}
+
+/**
  * Pixels to add to scrollTop so the field sits in the visible band.
- * Positive moves the field up. A field taller than the band keeps its top
- * (the caret) on screen and does not chase the bottom edge.
+ * Positive moves the field up. With the keyboard closed, a tall box keeps
+ * its top on screen. With the keyboard open, the bottom (the caret) clears it.
  */
 export function fieldScrollDelta(input: {
   rectTop: number;
@@ -66,6 +97,11 @@ export function fieldScrollDelta(input: {
   const visibleBottom = input.viewHeight - input.bottomPad;
   const height = input.rectBottom - input.rectTop;
   const tall = height > visibleBottom - input.topPad;
+  if (tall && input.bottomPad === FIELD_KEYBOARD_BOTTOM_PAD) {
+    if (input.rectBottom > visibleBottom) return input.rectBottom - visibleBottom;
+    if (input.rectBottom < input.topPad) return input.rectBottom - input.topPad;
+    return 0;
+  }
   if (input.rectTop < input.topPad) return input.rectTop - input.topPad;
   if (tall) {
     if (input.rectTop > visibleBottom) return input.rectTop - input.topPad;
@@ -141,13 +177,22 @@ function entryTarget(target: EventTarget | null): HTMLElement | null {
   return target;
 }
 
+const COMMENT_OPEN = "checklistComment";
+
 function readBand() {
   const vv = window.visualViewport;
-  return fieldBand({
+  return bandForFocusedField({
     innerHeight: window.innerHeight,
     visualHeight: vv?.height ?? null,
     visualOffsetTop: vv?.offsetTop ?? 0,
+    tag: session?.el.tagName ?? "",
+    coarsePointer: window.matchMedia?.("(pointer: coarse)")?.matches ?? false,
   });
+}
+
+function setCommentsRoom(open: boolean) {
+  if (open) document.documentElement.dataset[COMMENT_OPEN] = "open";
+  else delete document.documentElement.dataset[COMMENT_OPEN];
 }
 
 function applyScroll(delta: number) {
@@ -203,6 +248,8 @@ function arm(el: HTMLElement, anchor: { top: number; bottom: number } | null) {
     return;
   }
   disarm();
+  const coarse = window.matchMedia?.("(pointer: coarse)")?.matches ?? false;
+  setCommentsRoom(el.tagName === "TEXTAREA" && coarse);
   const rect = el.getBoundingClientRect();
   const onChange = () => correct();
   const vv = window.visualViewport;
@@ -255,14 +302,22 @@ export function installHoldFocusedField() {
     }
     arm(el, null);
   };
+  const onFocusOut = (event: FocusEvent) => {
+    const next = event.relatedTarget;
+    if (next instanceof HTMLElement && entryTarget(next)?.tagName === "TEXTAREA") return;
+    setCommentsRoom(false);
+  };
   document.addEventListener("pointerdown", onPointerDown, true);
   document.addEventListener("focusin", onFocusIn);
+  document.addEventListener("focusout", onFocusOut);
   document.addEventListener("input", onInput);
   return () => {
     document.removeEventListener("pointerdown", onPointerDown, true);
     document.removeEventListener("focusin", onFocusIn);
+    document.removeEventListener("focusout", onFocusOut);
     document.removeEventListener("input", onInput);
     pendingAnchor = null;
+    setCommentsRoom(false);
     disarm();
   };
 }
