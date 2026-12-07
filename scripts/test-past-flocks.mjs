@@ -232,6 +232,14 @@ assert.match(menus, /Past Flocks/);
 assert.match(menus, /Return last ended/);
 assert.match(menus, /reactivateFlock/);
 assert.match(menus, /completeFlock/);
+assert.match(menus, /queue\(formWrite\("completeFlock"/);
+
+const offlineProvider = read("src/components/OfflineProvider.tsx");
+assert.match(
+  offlineProvider,
+  /const patchSnapshot = useCallback\([\s\S]*?phoneWrites\.current \+= 1[\s\S]*?\}, \[queuePersist\]\)/,
+  "End Flock queue() must bump phoneWrites so hydrate cannot restore ACTIVE",
+);
 
 const expo = read("mobile/app/(tabs)/farms/[id]/index.tsx");
 assert.match(expo, /Add\/End Flock/);
