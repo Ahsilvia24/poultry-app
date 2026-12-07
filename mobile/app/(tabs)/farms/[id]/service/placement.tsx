@@ -260,7 +260,12 @@ export default function PlacementChecklistScreen() {
               <TextField label="S.P." value={form.staticPressure} onChange={(staticPressure) => patch({ staticPressure })} keyboardType="decimal-pad" />
             }
             right={
-              <TextField label="Vent opening (in)" value={form.ventOpeningInches} onChange={(ventOpeningInches) => patch({ ventOpeningInches })} keyboardType="decimal-pad" />
+              <TextField
+                label="Vent opening (in)"
+                value={form.ventOpeningInches}
+                onChange={(ventOpeningInches) => patch({ ventOpeningInches })}
+                placeholder="3-4 or Varies"
+              />
             }
           />
           <TextField label={CFM_FT2_MIN_VENT_LABEL} value={form.cfmPerFt2MinVent} onChange={(cfmPerFt2MinVent) => patch({ cfmPerFt2MinVent })} keyboardType="decimal-pad" />

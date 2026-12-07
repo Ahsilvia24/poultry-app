@@ -165,7 +165,14 @@ export function PlacementFormView({
         />
         <PairFields
           left={<TextField label="S.P." value={form.staticPressure} onChange={(staticPressure) => patch({ staticPressure })} inputMode="decimal" />}
-          right={<TextField label="Vent opening (in)" value={form.ventOpeningInches} onChange={(ventOpeningInches) => patch({ ventOpeningInches })} inputMode="decimal" />}
+          right={
+            <TextField
+              label="Vent opening (in)"
+              value={form.ventOpeningInches}
+              onChange={(ventOpeningInches) => patch({ ventOpeningInches })}
+              placeholder="3-4 or Varies"
+            />
+          }
         />
         <TextField label={CFM_FT2_MIN_VENT_LABEL} value={form.cfmPerFt2MinVent} onChange={(cfmPerFt2MinVent) => patch({ cfmPerFt2MinVent })} inputMode="decimal" />
         <TextField label="Size and number of fans" value={form.fansSizeAndCount} onChange={(fansSizeAndCount) => patch({ fansSizeAndCount })} />
