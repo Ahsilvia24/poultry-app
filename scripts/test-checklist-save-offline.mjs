@@ -19,20 +19,29 @@ assert.match(read("src/components/serviceForms/PrebroodFormView.tsx"), /useServi
 assert.match(read("src/components/serviceForms/ServiceReportFormView.tsx"), /useLiveServiceFarmDetail/);
 assert.match(placementView, /useLiveServiceFarmDetail/);
 assert.match(read("src/components/serviceForms/PrebroodFormView.tsx"), /useLiveServiceFarmDetail/);
-// Vent opening needs free text ("3-4", "Varies"), not a decimal-only keypad.
+// Vent opening needs free text ("3-4", "Varies"), not a decimal-only keypad,
+// and should stay blank (no placeholder hint in the box).
 const webVent = placementView.match(
   /label="Vent opening \(in\)"[\s\S]*?\/>/,
 )?.[0];
 assert.ok(webVent, "web placement vent opening field");
-assert.match(webVent, /placeholder="3-4 or Varies"/);
 assert.doesNotMatch(webVent, /inputMode=/);
+assert.doesNotMatch(webVent, /placeholder=/);
 const mobilePlacement = read("mobile/app/(tabs)/farms/[id]/service/placement.tsx");
 const mobileVent = mobilePlacement.match(
   /label="Vent opening \(in\)"[\s\S]*?\/>/,
 )?.[0];
 assert.ok(mobileVent, "mobile placement vent opening field");
-assert.match(mobileVent, /placeholder="3-4 or Varies"/);
 assert.doesNotMatch(mobileVent, /keyboardType=/);
+assert.doesNotMatch(mobileVent, /placeholder=/);
+const webReport = read("src/components/serviceForms/ServiceReportFormView.tsx");
+const webReportVent = webReport.match(/label="Vent opening \(in\)"[\s\S]*?\/>/)?.[0];
+assert.ok(webReportVent, "web service report vent opening field");
+assert.doesNotMatch(webReportVent, /placeholder=/);
+const mobileReport = read("mobile/app/(tabs)/farms/[id]/service/report.tsx");
+const mobileReportVent = mobileReport.match(/label="Vent opening \(in\)"[\s\S]*?\/>/)?.[0];
+assert.ok(mobileReportVent, "mobile service report vent opening field");
+assert.doesNotMatch(mobileReportVent, /placeholder=/);
 assert.match(read("src/components/serviceForms/useLiveServiceFarmDetail.ts"), /selectServiceFarmContext/);
 assert.match(read("src/components/OfflineNav.tsx"), /selectServiceFormPage/);
 assert.match(read("src/components/OfflineNav.tsx"), /formId: params.get\("formId"\)/);
