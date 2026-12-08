@@ -13,11 +13,26 @@ assert.match(saveHook, /formWrite\("completeServiceForm"/);
 assert.match(saveHook, /This checklist is not on the phone yet/);
 assert.doesNotMatch(saveHook, /completeServiceFormAction|saveServiceFormDraftAction/);
 assert.match(read("src/components/serviceForms/ServiceReportFormView.tsx"), /useServiceFormSave/);
-assert.match(read("src/components/serviceForms/PlacementFormView.tsx"), /useServiceFormSave/);
+const placementView = read("src/components/serviceForms/PlacementFormView.tsx");
+assert.match(placementView, /useServiceFormSave/);
 assert.match(read("src/components/serviceForms/PrebroodFormView.tsx"), /useServiceFormSave/);
 assert.match(read("src/components/serviceForms/ServiceReportFormView.tsx"), /useLiveServiceFarmDetail/);
-assert.match(read("src/components/serviceForms/PlacementFormView.tsx"), /useLiveServiceFarmDetail/);
+assert.match(placementView, /useLiveServiceFarmDetail/);
 assert.match(read("src/components/serviceForms/PrebroodFormView.tsx"), /useLiveServiceFarmDetail/);
+// Vent opening needs free text ("3-4", "Varies"), not a decimal-only keypad.
+const webVent = placementView.match(
+  /label="Vent opening \(in\)"[\s\S]*?\/>/,
+)?.[0];
+assert.ok(webVent, "web placement vent opening field");
+assert.match(webVent, /placeholder="3-4 or Varies"/);
+assert.doesNotMatch(webVent, /inputMode=/);
+const mobilePlacement = read("mobile/app/(tabs)/farms/[id]/service/placement.tsx");
+const mobileVent = mobilePlacement.match(
+  /label="Vent opening \(in\)"[\s\S]*?\/>/,
+)?.[0];
+assert.ok(mobileVent, "mobile placement vent opening field");
+assert.match(mobileVent, /placeholder="3-4 or Varies"/);
+assert.doesNotMatch(mobileVent, /keyboardType=/);
 assert.match(read("src/components/serviceForms/useLiveServiceFarmDetail.ts"), /selectServiceFarmContext/);
 assert.match(read("src/components/OfflineNav.tsx"), /selectServiceFormPage/);
 assert.match(read("src/components/OfflineNav.tsx"), /formId: params.get\("formId"\)/);

@@ -123,7 +123,10 @@ export function OfflineProvider({
   const patchSnapshot = useCallback((fn: (current: OfflineSnapshot) => OfflineSnapshot) => {
     setSnapshot((current) => {
       if (!current) return current;
+      // Same guard as commitLocalWrite: a slow IndexedDB hydrate must not
+      // wipe End Flock / mortality / other phone edits that already painted.
       replicaGen.current += 1;
+      phoneWrites.current += 1;
       const next = fn(current);
       snapshotRef.current = next;
       queuePersist(next);

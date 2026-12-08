@@ -29,6 +29,12 @@ assert.match(provider, /loadIdAliases/);
 assert.match(provider, /void flushOutbox/);
 assert.match(provider, /syncPhoneToWebsite/);
 assert.doesNotMatch(provider, /pullRemoteSnapshot/);
+// End Flock / other queue() edits must bump phoneWrites so a slow IndexedDB
+// hydrate cannot paint the old ACTIVE flock back over COMPLETED.
+assert.match(
+  provider,
+  /const patchSnapshot = useCallback\([\s\S]*?phoneWrites\.current \+= 1[\s\S]*?\}, \[queuePersist\]\)/,
+);
 
 const flush = read("src/lib/offline/flushOutbox.ts");
 assert.match(flush, /updateHouseTemp/);
