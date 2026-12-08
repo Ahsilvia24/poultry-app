@@ -42,6 +42,23 @@ const mobileReport = read("mobile/app/(tabs)/farms/[id]/service/report.tsx");
 const mobileReportVent = mobileReport.match(/label="Vent opening \(in\)"[\s\S]*?\/>/)?.[0];
 assert.ok(mobileReportVent, "mobile service report vent opening field");
 assert.doesNotMatch(mobileReportVent, /placeholder=/);
+for (const [label, src] of [
+  ["web placement", placementView],
+  ["mobile placement", mobilePlacement],
+  ["web report", webReport],
+  ["mobile report", mobileReport],
+]) {
+  assert.doesNotMatch(src, /placeholder="30"/, `${label} min vent ON`);
+  assert.doesNotMatch(src, /placeholder="270"/, `${label} min vent OFF`);
+}
+assert.doesNotMatch(webReport, /placeholder="0\.1"/);
+assert.doesNotMatch(mobileReport, /placeholder="0\.1"/);
+assert.doesNotMatch(webReport, /placeholder="15"/);
+assert.doesNotMatch(webReport, /placeholder="250"/);
+assert.doesNotMatch(mobileReport, /placeholder="15"/);
+assert.doesNotMatch(mobileReport, /placeholder="250"/);
+assert.match(webReport, /placeholder="°F"/);
+assert.match(placementView, /placeholder="PPM"/);
 assert.match(read("src/components/serviceForms/useLiveServiceFarmDetail.ts"), /selectServiceFarmContext/);
 assert.match(read("src/components/OfflineNav.tsx"), /selectServiceFormPage/);
 assert.match(read("src/components/OfflineNav.tsx"), /formId: params.get\("formId"\)/);
