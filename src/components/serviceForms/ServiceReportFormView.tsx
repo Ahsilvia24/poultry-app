@@ -237,7 +237,7 @@ export function ServiceReportFormView({
           onChange={(ventDoorTypes) => patch({ ventDoorTypes })}
         />
         <PairFields
-          left={<TextField label="S.P." value={form.staticPressure} onChange={(staticPressure) => patch({ staticPressure })} inputMode="decimal" placeholder="0.1" />}
+          left={<TextField label="S.P." value={form.staticPressure} onChange={(staticPressure) => patch({ staticPressure })} inputMode="decimal" />}
           right={
             <TextField
               label="Vent opening (in)"
@@ -249,8 +249,8 @@ export function ServiceReportFormView({
         <TextField label={CFM_FT2_MIN_VENT_LABEL} value={form.cfmPerFt2MinVent} onChange={(cfmPerFt2MinVent) => patch({ cfmPerFt2MinVent })} inputMode="decimal" />
         <TextField label="Size and number of fans used" value={form.fansSizeAndCount} onChange={(fansSizeAndCount) => patch({ fansSizeAndCount })} />
         <PairFields
-          left={<TextField label="Min vent actual ON" value={form.minVentActualOn} onChange={(minVentActualOn) => patch({ minVentActualOn })} inputMode="numeric" placeholder="30" />}
-          right={<TextField label="Min vent actual OFF" value={form.minVentActualOff} onChange={(minVentActualOff) => patch({ minVentActualOff })} inputMode="numeric" placeholder="270" />}
+          left={<TextField label="Min vent actual ON" value={form.minVentActualOn} onChange={(minVentActualOn) => patch({ minVentActualOn })} inputMode="numeric" />}
+          right={<TextField label="Min vent actual OFF" value={form.minVentActualOff} onChange={(minVentActualOff) => patch({ minVentActualOff })} inputMode="numeric" />}
         />
         <SelectField
           label="Recommended min vent week"
@@ -291,8 +291,8 @@ export function ServiceReportFormView({
           right={<TextField label="Cool cell ON temp" value={form.coolCellOnTemp} onChange={(coolCellOnTemp) => patch({ coolCellOnTemp })} inputMode="decimal" />}
         />
         <PairFields
-          left={<TextField label="Cool cell timer ON" value={form.coolCellTimerOn} onChange={(coolCellTimerOn) => patch({ coolCellTimerOn })} inputMode="numeric" placeholder="15" />}
-          right={<TextField label="Cool cell timer OFF" value={form.coolCellTimerOff} onChange={(coolCellTimerOff) => patch({ coolCellTimerOff })} inputMode="numeric" placeholder="250" />}
+          left={<TextField label="Cool cell timer ON" value={form.coolCellTimerOn} onChange={(coolCellTimerOn) => patch({ coolCellTimerOn })} inputMode="numeric" />}
+          right={<TextField label="Cool cell timer OFF" value={form.coolCellTimerOff} onChange={(coolCellTimerOff) => patch({ coolCellTimerOff })} inputMode="numeric" />}
         />
 
         <SectionTitle title="Water" />

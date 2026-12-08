@@ -375,7 +375,6 @@ export default function ServiceReportScreen() {
                 value={form.staticPressure}
                 onChange={(staticPressure) => patch({ staticPressure })}
                 keyboardType="decimal-pad"
-                placeholder="0.1"
               />
             }
             right={
@@ -404,7 +403,6 @@ export default function ServiceReportScreen() {
                 value={form.minVentActualOn}
                 onChange={(minVentActualOn) => patch({ minVentActualOn })}
                 keyboardType="number-pad"
-                placeholder="30"
               />
             }
             right={
@@ -413,7 +411,6 @@ export default function ServiceReportScreen() {
                 value={form.minVentActualOff}
                 onChange={(minVentActualOff) => patch({ minVentActualOff })}
                 keyboardType="number-pad"
-                placeholder="270"
               />
             }
           />
@@ -480,7 +477,6 @@ export default function ServiceReportScreen() {
                 value={form.coolCellTimerOn}
                 onChange={(coolCellTimerOn) => patch({ coolCellTimerOn })}
                 keyboardType="number-pad"
-                placeholder="15"
               />
             }
             right={
@@ -489,7 +485,6 @@ export default function ServiceReportScreen() {
                 value={form.coolCellTimerOff}
                 onChange={(coolCellTimerOff) => patch({ coolCellTimerOff })}
                 keyboardType="number-pad"
-                placeholder="250"
               />
             }
           />

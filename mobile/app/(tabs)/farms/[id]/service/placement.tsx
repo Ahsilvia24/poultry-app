@@ -276,7 +276,6 @@ export default function PlacementChecklistScreen() {
                 value={form.minVentActualOn}
                 onChange={(minVentActualOn) => patch({ minVentActualOn })}
                 keyboardType="number-pad"
-                placeholder="30"
               />
             }
             right={
@@ -285,7 +284,6 @@ export default function PlacementChecklistScreen() {
                 value={form.minVentActualOff}
                 onChange={(minVentActualOff) => patch({ minVentActualOff })}
                 keyboardType="number-pad"
-                placeholder="270"
               />
             }
           />
