@@ -170,7 +170,6 @@ export function PlacementFormView({
               label="Vent opening (in)"
               value={form.ventOpeningInches}
               onChange={(ventOpeningInches) => patch({ ventOpeningInches })}
-              placeholder="3-4 or Varies"
             />
           }
         />
