@@ -13,6 +13,9 @@ assert.match(followUps, /ExclusiveSwipeGroup/);
 assert.match(followUps, /dismissed:\s*true/);
 assert.match(followUps, /toggleFollowUp/);
 assert.match(followUps, /transparent/);
+assert.doesNotMatch(followUps, /toggleFollowUpCompletionAction/);
+assert.match(read("src/lib/offline/useHiddenReplicaDeletes.ts"), /flushPhonePersist/);
+assert.doesNotMatch(read("src/lib/offline/useHiddenReplicaDeletes.ts"), /hosted/);
 
 assert.match(read("src/lib/visits/schedule.ts"), /if \(info\?\.dismissed\) continue/);
 assert.match(read("src/app/actions/follow-ups.ts"), /parsed\.data\.dismissed \? "DISMISSED"/);

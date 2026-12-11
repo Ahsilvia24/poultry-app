@@ -48,6 +48,8 @@ type OfflineContextValue = {
   patchSnapshot: (fn: (snapshot: OfflineSnapshot) => OfflineSnapshot) => void;
   /** Apply a write on this phone. Does not wait on the website. */
   commitLocalWrite: (write: OfflineFormWrite) => Promise<boolean>;
+  /** Flush the pending farm copy to IndexedDB now (e.g. after a schedule check). */
+  flushPhonePersist: () => void;
 };
 
 const OfflineContext = createContext<OfflineContextValue | null>(null);
@@ -121,17 +123,18 @@ export function OfflineProvider({
   }, [queuePersist]);
 
   const patchSnapshot = useCallback((fn: (current: OfflineSnapshot) => OfflineSnapshot) => {
-    setSnapshot((current) => {
-      if (!current) return current;
-      // Same guard as commitLocalWrite: a slow IndexedDB hydrate must not
-      // wipe End Flock / mortality / other phone edits that already painted.
-      replicaGen.current += 1;
-      phoneWrites.current += 1;
-      const next = fn(current);
-      snapshotRef.current = next;
-      queuePersist(next);
-      return next;
-    });
+    const current = snapshotHasFarmGraph(snapshotRef.current) ? snapshotRef.current : null;
+    if (!current) return;
+    // Apply on the phone copy before React paints so schedule checks and
+    // other queue() writes are already in snapshotRef + pendingPersist.
+    // Same guard as commitLocalWrite: a slow IndexedDB hydrate must not
+    // wipe End Flock / mortality / other phone edits that already painted.
+    replicaGen.current += 1;
+    phoneWrites.current += 1;
+    const next = fn(current);
+    snapshotRef.current = next;
+    queuePersist(next);
+    setSnapshot(next);
   }, [queuePersist]);
 
   const finishLoad = useCallback((snapshot: OfflineSnapshot | null) => {
@@ -318,6 +321,7 @@ export function OfflineProvider({
       replaceSnapshot,
       patchSnapshot,
       commitLocalWrite,
+      flushPhonePersist: flushPersist,
     }),
     [
       snapshot,
@@ -331,6 +335,7 @@ export function OfflineProvider({
       replaceSnapshot,
       patchSnapshot,
       commitLocalWrite,
+      flushPersist,
     ],
   );
 
@@ -354,6 +359,7 @@ const missingOffline: OfflineContextValue = {
   replaceSnapshot: () => undefined,
   patchSnapshot: () => undefined,
   commitLocalWrite: async () => false,
+  flushPhonePersist: () => undefined,
 };
 
 export function useOffline() {

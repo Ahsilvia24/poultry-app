@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { deleteVisitAction } from "@/app/actions/ops";
 import { ExclusiveSwipeGroup } from "@/components/ExclusiveSwipeGroup";
 import { HoldReorderList } from "@/components/HoldReorderList";
 import { LoggedVisitTile } from "@/components/LoggedVisitTile";
@@ -140,7 +139,6 @@ export function AllVisitsView({ model }: { model: AllVisitsPageModel }) {
                             visit.id,
                             "deleteVisit",
                             { id: visit.id, farmId: visit.farmId },
-                            () => deleteVisitAction(visit.farmId, visit.id),
                           )
                         }
                       />

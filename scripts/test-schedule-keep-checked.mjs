@@ -334,6 +334,8 @@ assert.match(read("src/lib/offline/selectDashboard.ts"), /followUpCompletions ==
 assert.match(read("src/lib/offline/buildSnapshot.ts"), /followUpCompletions/);
 assert.match(read("src/lib/offline/types.ts"), /followUpCompletions\?:/);
 assert.match(read("src/components/FollowUpsDueList.tsx"), /applyIncomingScheduleChecks/);
+assert.match(read("src/components/FollowUpsDueList.tsx"), /flushPhonePersist/);
+assert.doesNotMatch(read("src/components/FollowUpsDueList.tsx"), /toggleFollowUpCompletionAction/);
 assert.match(read("src/components/OfflineProvider.tsx"), /seedAndMergeFollowUpCompletions/);
 assert.doesNotMatch(read("src/components/FollowUpsDueList.tsx"), /setChecked\(serverChecked\)/);
 
