@@ -7,11 +7,6 @@ import {
   updateIssueAction,
   updateLitterEventAction,
 } from "@/app/actions/ops";
-import {
-  completeFlockAction,
-  reactivateFlockAction,
-  deleteFlockAction,
-} from "@/app/actions/farms";
 import { appTodayKey } from "@/lib/app-calendar";
 import {
   ISSUE_CATEGORY_LABELS,
@@ -836,6 +831,8 @@ export function ArchiveFarmButton({ farmId }: { farmId: string }) {
   return <DeactivateFarmButton farmId={farmId} />;
 }
 
+const FLOCK_LOADING_ERROR = "Farms on this phone are still loading. Try again.";
+
 export function CompleteFlockButton({
   flockId,
   label = "Complete flock",
@@ -843,27 +840,27 @@ export function CompleteFlockButton({
   flockId: string;
   label?: string;
 }) {
-  const [pending, start] = useTransition();
   const { enabled, queue } = useReplicaWrite();
+  const [error, setError] = useState<string | null>(null);
   return (
-    <Button
-      type="button"
-      variant="secondary"
-      disabled={pending}
-      onClick={() => {
-        if (confirm("Mark this flock as completed?")) {
-          start(async () => {
-            if (enabled) {
-              queue(formWrite("completeFlock", { id: flockId }));
-              return;
-            }
-            await completeFlockAction(flockId);
-          });
-        }
-      }}
-    >
-      {label}
-    </Button>
+    <div className="inline-flex flex-col items-start gap-1">
+      <Button
+        type="button"
+        variant="secondary"
+        onClick={() => {
+          if (!confirm("Mark this flock as completed?")) return;
+          setError(null);
+          if (!enabled) {
+            setError(FLOCK_LOADING_ERROR);
+            return;
+          }
+          queue(formWrite("completeFlock", { id: flockId }));
+        }}
+      >
+        {label}
+      </Button>
+      {error ? <p className="text-sm font-medium text-red-700">{error}</p> : null}
+    </div>
   );
 }
 
@@ -874,7 +871,6 @@ export function ReactivateFlockButton({
   flockId: string;
   flockNumber?: string;
 }) {
-  const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const { enabled, queue } = useReplicaWrite();
 
@@ -883,22 +879,18 @@ export function ReactivateFlockButton({
       <Button
         type="button"
         variant="secondary"
-        disabled={pending}
         onClick={() => {
           const label = flockNumber ? `flock ${flockNumber}` : "this flock";
           if (!confirm(`Make ${label} active again?`)) return;
           setError(null);
-          start(async () => {
-            if (enabled) {
-              queue(formWrite("reactivateFlock", { id: flockId }));
-              return;
-            }
-            const result = await reactivateFlockAction(flockId);
-            if (result?.error) setError(result.error);
-          });
+          if (!enabled) {
+            setError(FLOCK_LOADING_ERROR);
+            return;
+          }
+          queue(formWrite("reactivateFlock", { id: flockId }));
         }}
       >
-        {pending ? "Working…" : "Make active"}
+        Make active
       </Button>
       {error ? <p className="text-sm font-medium text-red-700">{error}</p> : null}
     </div>
@@ -912,7 +904,6 @@ export function DeleteFlockButton({
   flockId: string;
   flockNumber?: string;
 }) {
-  const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const { enabled, queue } = useReplicaWrite();
 
@@ -921,7 +912,6 @@ export function DeleteFlockButton({
       <Button
         type="button"
         variant="secondary"
-        disabled={pending}
         onClick={() => {
           const label = flockNumber ? `flock ${flockNumber}` : "this flock";
           if (
@@ -932,17 +922,14 @@ export function DeleteFlockButton({
             return;
           }
           setError(null);
-          start(async () => {
-            if (enabled) {
-              queue(formWrite("deleteFlock", { id: flockId }));
-              return;
-            }
-            const result = await deleteFlockAction(flockId);
-            if (result?.error) setError(result.error);
-          });
+          if (!enabled) {
+            setError(FLOCK_LOADING_ERROR);
+            return;
+          }
+          queue(formWrite("deleteFlock", { id: flockId }));
         }}
       >
-        {pending ? "Deleting…" : "Delete"}
+        Delete
       </Button>
       {error ? <p className="text-sm font-medium text-red-700">{error}</p> : null}
     </div>

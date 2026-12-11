@@ -233,6 +233,7 @@ assert.match(menus, /Return last ended/);
 assert.match(menus, /reactivateFlock/);
 assert.match(menus, /completeFlock/);
 assert.match(menus, /queue\(formWrite\("completeFlock"/);
+assert.doesNotMatch(menus, /completeFlockAction|reactivateFlockAction|useTransition/);
 
 const offlineProvider = read("src/components/OfflineProvider.tsx");
 assert.match(

@@ -13,10 +13,14 @@ assert.match(farmInfo, /SettingsFieldRow label="Grower name"/);
 assert.match(farmInfo, /htmlFor="notes"/);
 assert.match(farmInfo, /<Textarea/);
 assert.match(farmInfo, /handleSettingsLayoutEnter/);
+assert.match(farmInfo, /formWrite\("updateFarm"/);
+assert.doesNotMatch(farmInfo, /updateFarmAction/);
 
 const farmList = read("src/components/FarmListSettingsButton.tsx");
 assert.match(farmList, /SettingsFieldRow label="Farm name"/);
 assert.match(farmList, /<Textarea/);
+assert.match(farmList, /formWrite\("updateFarm"/);
+assert.doesNotMatch(farmList, /updateFarmAction/);
 
 const addHouse = read("src/components/AddHouseForm.tsx");
 assert.match(addHouse, /SettingsFieldRow label="House number"/);

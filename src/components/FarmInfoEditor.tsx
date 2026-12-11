@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { updateFarmAction } from "@/app/actions/farms";
+import { useState, type FormEvent } from "react";
 import {
   SettingsChipInput,
   SettingsFieldRow,
@@ -34,10 +33,13 @@ function GearIcon({ className }: { className?: string }) {
       aria-hidden="true"
     >
       <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06-.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
     </svg>
   );
 }
+
+const LOADING_ERROR = "Farms on this phone are still loading. Try Save again.";
+const FARM_NUMBER_TAKEN = "That Farm # is already used on another farm.";
 
 export function FarmInfoEditor({
   farm,
@@ -48,9 +50,39 @@ export function FarmInfoEditor({
   subtitle?: string;
   actions?: React.ReactNode;
 }) {
-  const { enabled, queue } = useReplicaWrite();
+  const { enabled, queue, snapshot } = useReplicaWrite();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function onSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    if (!enabled) {
+      setError(LOADING_ERROR);
+      return;
+    }
+    const formData = new FormData(event.currentTarget);
+    const farmNumber = String(formData.get("farmNumber") ?? "").trim();
+    if (farmNumber && snapshot) {
+      const taken = snapshot.farms.some(
+        (row) =>
+          row.id !== farm.id &&
+          !row.deletedAt &&
+          (row.farmNumber ?? "").trim().toUpperCase() === farmNumber.toUpperCase(),
+      );
+      if (taken) {
+        setError(FARM_NUMBER_TAKEN);
+        return;
+      }
+    }
+    queue(
+      formWrite("updateFarm", {
+        farmId: farm.id,
+        ...formDataToParts(formData),
+      }),
+    );
+    setOpen(false);
+  }
 
   return (
     <div className="contents">
@@ -75,25 +107,7 @@ export function FarmInfoEditor({
         <Card className="col-span-2 text-left">
           <h2 className="font-bold text-stone-900">Edit Farm Info</h2>
           <form
-            action={async (formData) => {
-              setError(null);
-              if (enabled) {
-                queue(
-                  formWrite("updateFarm", {
-                    farmId: farm.id,
-                    ...formDataToParts(formData),
-                  }),
-                );
-                setOpen(false);
-                return;
-              }
-              const result = await updateFarmAction(farm.id, formData);
-              if (result && "error" in result && result.error) {
-                setError(result.error);
-                return;
-              }
-              setOpen(false);
-            }}
+            onSubmit={onSave}
             className="mt-4 space-y-1"
             onKeyDown={handleSettingsLayoutEnter}
           >

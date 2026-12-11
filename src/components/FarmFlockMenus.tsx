@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
-import { completeFlockAction, reactivateFlockAction } from "@/app/actions/farms";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formWrite } from "@/lib/offline/formPairs";
 import { useReplicaWrite } from "@/lib/offline/useReplicaWrite";
 import { cn } from "@/lib/utils";
@@ -24,6 +22,8 @@ const menuClass =
   "absolute z-20 mt-1 min-w-[14rem] max-w-[18rem] rounded-lg border border-stone-200 bg-white p-1 shadow-lg";
 const itemClass =
   "block w-full rounded-md px-2 py-2 text-left text-sm font-medium text-stone-800 hover:bg-stone-100 disabled:opacity-50";
+
+const LOADING_ERROR = "Farms on this phone are still loading. Try again.";
 
 function FlockMenu({
   align,
@@ -85,11 +85,11 @@ export function AddEndFlockButton({
   className?: string;
   onAddFlock?: () => void;
 }) {
-  const router = useRouter();
   const { enabled, queue } = useReplicaWrite();
-  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
 
   function add(close: () => void) {
+    setError(null);
     close();
     onAddFlock?.();
   }
@@ -100,15 +100,13 @@ export function AddEndFlockButton({
         ? `End flock ${flock.flockNumber} on ${flock.housesLabel.toLowerCase()}?`
         : `End flock ${flock.flockNumber}?`;
     if (!confirm(label)) return;
+    setError(null);
+    if (!enabled) {
+      setError(LOADING_ERROR);
+      return;
+    }
     close();
-    start(async () => {
-      if (enabled) {
-        queue(formWrite("completeFlock", { id: flock.id, farmId }));
-        return;
-      }
-      await completeFlockAction(flock.id);
-      router.refresh();
-    });
+    queue(formWrite("completeFlock", { id: flock.id, farmId }));
   }
 
   if (flocks.length === 0) {
@@ -120,10 +118,11 @@ export function AddEndFlockButton({
   }
 
   return (
-    <FlockMenu align="left" triggerClass={className} label="Add/End Flock" disabled={pending}>
+    <FlockMenu align="left" triggerClass={className} label="Add/End Flock">
       {(close) => (
         <>
           <p className="px-2 py-1 text-xs font-semibold text-stone-500">Add or end</p>
+          {error ? <p className="px-2 py-1 text-xs font-medium text-red-700">{error}</p> : null}
           <button type="button" onClick={() => add(close)} className={itemClass}>
             Add flock
           </button>
@@ -131,7 +130,6 @@ export function AddEndFlockButton({
             <button
               key={flock.id}
               type="button"
-              disabled={pending}
               onClick={() => end(flock, close)}
               className={itemClass}
             >
@@ -159,30 +157,24 @@ export function PastFlocksButton({
   flocks: PastFlockMenuItem[];
   className?: string;
 }) {
-  const router = useRouter();
   const { enabled, queue } = useReplicaWrite();
-  const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   function restore(flock: PastFlockMenuItem, close: () => void) {
     if (!confirm(`Return flock ${flock.flockNumber} on ${flock.housesLabel.toLowerCase()} to active?`)) {
       return;
     }
-    close();
     setError(null);
-    start(async () => {
-      if (enabled) {
-        queue(formWrite("reactivateFlock", { id: flock.id, farmId }));
-        return;
-      }
-      const result = await reactivateFlockAction(flock.id);
-      if (result?.error) setError(result.error);
-      else router.refresh();
-    });
+    if (!enabled) {
+      setError(LOADING_ERROR);
+      return;
+    }
+    close();
+    queue(formWrite("reactivateFlock", { id: flock.id, farmId }));
   }
 
   return (
-    <FlockMenu align="right" triggerClass={className} label="Past Flocks" disabled={pending}>
+    <FlockMenu align="right" triggerClass={className} label="Past Flocks">
       {(close) => (
         <>
           <p className="px-2 py-1 text-xs font-semibold text-stone-500">Return last ended</p>
@@ -196,7 +188,6 @@ export function PastFlocksButton({
               <button
                 key={flock.id}
                 type="button"
-                disabled={pending}
                 onClick={() => restore(flock, close)}
                 className={itemClass}
               >

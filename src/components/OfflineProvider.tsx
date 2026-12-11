@@ -29,7 +29,7 @@ import { seedAndMergeServiceForms } from "@/lib/offline/serviceForms";
 import { uploadLeftoverWrites } from "@/lib/offline/uploadLeftoverWrites";
 import { applyFormWrite, coalesceFormWrite } from "@/lib/offline/applyWrites";
 import { snapshotHasFarmGraph } from "@/lib/offline/hasFarmGraph";
-import { flushOutbox, reportUnsynced } from "@/lib/offline/flushOutbox";
+import { reportUnsynced } from "@/lib/offline/flushOutbox";
 import { syncPhoneToWebsite, type SyncPhoneResult } from "@/lib/offline/syncPhoneToWebsite";
 import type { IdAliases } from "@/lib/offline/remapIds";
 import type { OfflineFormWrite, OfflineOutboxItem, OfflineSnapshot } from "@/lib/offline/types";
@@ -166,13 +166,10 @@ export function OfflineProvider({
       () => undefined,
       () => undefined,
     );
-    void queued.then(() => {
-      if (typeof navigator === "undefined" || navigator.onLine === false) return;
-      void flushOutbox().then((flushed) => {
-        setAliases(flushed.aliases);
-        setPendingCount(flushed.pending);
-      });
-    });
+    // Do not flush to the website on every local write. Bad/slow cell used to
+    // hang End Flock and farm-info saves for seconds even after the phone
+    // already showed the change. Leftover uploads still run on app open,
+    // when the phone comes back online, and from Settings → Sync data.
     return queued;
   }, []);
 

@@ -109,7 +109,8 @@ assert.match(provider, /addEventListener\("online"/);
 assert.match(provider, /syncNow/);
 assert.match(provider, /syncPhoneToWebsite/);
 assert.match(provider, /saveOutbox/);
-assert.match(provider, /void flushOutbox\(\)/);
+// Phone writes stay local; flush only from Sync / online / app open.
+assert.doesNotMatch(provider, /void flushOutbox\(\)/);
 assert.doesNotMatch(provider, /pullRemoteSnapshot/);
 assert.doesNotMatch(provider, /replaceSnapshot\(result\.snapshot\)/);
 assert.doesNotMatch(provider, /replaceSnapshot\(hosted\)/);

@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { updateFarmAction } from "@/app/actions/farms";
+import { useState, type FormEvent } from "react";
 import {
   SettingsChipInput,
   SettingsFieldRow,
@@ -9,6 +8,8 @@ import {
   handleSettingsLayoutEnter,
 } from "@/components/SettingsLayout";
 import { Button, Label, Textarea } from "@/components/ui";
+import { formDataToParts, formWrite } from "@/lib/offline/formPairs";
+import { useReplicaWrite } from "@/lib/offline/useReplicaWrite";
 
 type FarmInfo = {
   id: string;
@@ -37,16 +38,48 @@ function GearIcon({ className }: { className?: string }) {
   );
 }
 
+const LOADING_ERROR = "Farms on this phone are still loading. Try Save again.";
+const FARM_NUMBER_TAKEN = "That Farm # is already used on another farm.";
+
 /** Gear on the farms list — edits farm info without leaving the list. */
 export function FarmListSettingsButton({ farm }: { farm: FarmInfo }) {
+  const { enabled, queue, snapshot } = useReplicaWrite();
   const [open, setOpen] = useState(false);
-  const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   function close() {
-    if (pending) return;
     setOpen(false);
     setError(null);
+  }
+
+  function onSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    if (!enabled) {
+      setError(LOADING_ERROR);
+      return;
+    }
+    const formData = new FormData(event.currentTarget);
+    const farmNumber = String(formData.get("farmNumber") ?? "").trim();
+    if (farmNumber && snapshot) {
+      const taken = snapshot.farms.some(
+        (row) =>
+          row.id !== farm.id &&
+          !row.deletedAt &&
+          (row.farmNumber ?? "").trim().toUpperCase() === farmNumber.toUpperCase(),
+      );
+      if (taken) {
+        setError(FARM_NUMBER_TAKEN);
+        return;
+      }
+    }
+    queue(
+      formWrite("updateFarm", {
+        farmId: farm.id,
+        ...formDataToParts(formData),
+      }),
+    );
+    close();
   }
 
   return (
@@ -90,19 +123,7 @@ export function FarmListSettingsButton({ farm }: { farm: FarmInfo }) {
             <form
               className="mt-4 space-y-1"
               onKeyDown={handleSettingsLayoutEnter}
-              onSubmit={(e) => {
-                e.preventDefault();
-                const formData = new FormData(e.currentTarget);
-                setError(null);
-                startTransition(async () => {
-                  const result = await updateFarmAction(farm.id, formData);
-                  if (result && "error" in result && result.error) {
-                    setError(result.error);
-                    return;
-                  }
-                  setOpen(false);
-                });
-              }}
+              onSubmit={onSave}
             >
               <SettingsFieldRow label="Farm name" htmlFor={`list-farmName-${farm.id}`}>
                 <SettingsValueChip className="min-w-[9.5rem] max-w-[14rem] flex-1">
@@ -151,10 +172,8 @@ export function FarmListSettingsButton({ farm }: { farm: FarmInfo }) {
               </div>
               {error ? <p className="pt-2 text-sm font-semibold text-red-700">{error}</p> : null}
               <div className="flex flex-wrap gap-2 pt-3">
-                <Button type="submit" disabled={pending}>
-                  {pending ? "Saving…" : "Save"}
-                </Button>
-                <Button type="button" variant="ghost" disabled={pending} onClick={close}>
+                <Button type="submit">Save</Button>
+                <Button type="button" variant="ghost" onClick={close}>
                   Cancel
                 </Button>
               </div>
