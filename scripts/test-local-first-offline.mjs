@@ -26,7 +26,9 @@ assert.match(provider, /loadLocalSnapshot/);
 assert.match(provider, /patchSnapshot/);
 assert.match(provider, /persistOwnerFarms/);
 assert.match(provider, /loadIdAliases/);
-assert.match(provider, /void flushOutbox/);
+// Local writes must not auto-flush (flaky cell used to hang End Flock / farm edits).
+assert.doesNotMatch(provider, /void flushOutbox/);
+assert.match(provider, /uploadLeftoverWrites/);
 assert.match(provider, /syncPhoneToWebsite/);
 assert.doesNotMatch(provider, /pullRemoteSnapshot/);
 // End Flock / other queue() edits must bump phoneWrites so a slow IndexedDB
