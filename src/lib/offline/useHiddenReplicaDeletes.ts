@@ -1,16 +1,15 @@
 "use client";
 
-import { useCallback, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useState } from "react";
+import { useOffline } from "@/components/OfflineProvider";
 import { formWrite } from "@/lib/offline/formPairs";
 import { useReplicaWrite } from "@/lib/offline/useReplicaWrite";
 import type { OfflineFormWrite, OfflineFormWriteAction } from "@/lib/offline/types";
 
 export function useHiddenReplicaDeletes() {
-  const router = useRouter();
   const { enabled, queue } = useReplicaWrite();
+  const { flushPhonePersist } = useOffline();
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
-  const [, startHosted] = useTransition();
 
   const visible = useCallback(
     <T extends { id: string }>(rows: T[]) =>
@@ -22,17 +21,11 @@ export function useHiddenReplicaDeletes() {
     id: string,
     action: OfflineFormWriteAction,
     write: Omit<OfflineFormWrite, "action">,
-    hosted: () => Promise<unknown>,
   ) {
     setHiddenIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
-    if (enabled) {
-      queue(formWrite(action, write));
-      return;
-    }
-    startHosted(async () => {
-      await hosted();
-      router.refresh();
-    });
+    if (!enabled) return;
+    queue(formWrite(action, write));
+    flushPhonePersist();
   }
 
   return { visible, remove };

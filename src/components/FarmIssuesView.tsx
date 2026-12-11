@@ -1,6 +1,5 @@
 "use client";
 
-import { deleteIssueAction } from "@/app/actions/ops";
 import { ExclusiveSwipeGroup } from "@/components/ExclusiveSwipeGroup";
 import { FarmLogListTile } from "@/components/FarmLogListTile";
 import { ReplicaLink } from "@/components/ReplicaLink";
@@ -46,7 +45,6 @@ export function FarmIssuesView({ model }: { model: IssuesPageModel }) {
                       issue.id,
                       "deleteIssue",
                       { id: issue.id, farmId: model.farmId },
-                      () => deleteIssueAction(model.farmId, issue.id),
                     )
                   }
                 />

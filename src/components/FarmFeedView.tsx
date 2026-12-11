@@ -1,6 +1,5 @@
 "use client";
 
-import { deleteFeedDeliveryAction } from "@/app/actions/ops";
 import { ExclusiveSwipeGroup } from "@/components/ExclusiveSwipeGroup";
 import { FarmLogListTile } from "@/components/FarmLogListTile";
 import { ReplicaLink } from "@/components/ReplicaLink";
@@ -48,7 +47,6 @@ export function FarmFeedView({ model }: { model: FeedPageModel }) {
                       delivery.id,
                       "deleteFeed",
                       { id: delivery.id, farmId: model.farmId },
-                      () => deleteFeedDeliveryAction(delivery.id),
                     )
                   }
                 />

@@ -1,6 +1,5 @@
 "use client";
 
-import { deleteLitterEventAction } from "@/app/actions/ops";
 import { ExclusiveSwipeGroup } from "@/components/ExclusiveSwipeGroup";
 import { FarmLogListTile } from "@/components/FarmLogListTile";
 import { ReplicaLink } from "@/components/ReplicaLink";
@@ -46,7 +45,6 @@ export function FarmLitterView({ model }: { model: LitterPageModel }) {
                       event.id,
                       "deleteLitter",
                       { id: event.id, farmId: model.farmId },
-                      () => deleteLitterEventAction(model.farmId, event.id),
                     )
                   }
                 />

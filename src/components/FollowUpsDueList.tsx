@@ -3,13 +3,12 @@
 import { formatDateKeyLabel } from "@/lib/app-calendar";
 import { useAppTimeZone } from "@/lib/useAppTimeZone";
 import { ReplicaLink } from "@/components/ReplicaLink";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { toggleFollowUpCompletionAction } from "@/app/actions/follow-ups";
+import { useEffect, useRef, useState } from "react";
 import { ExclusiveSwipeGroup } from "@/components/ExclusiveSwipeGroup";
 import { OneDotName } from "@/components/OneDotName";
 import { ScrollableFarmList } from "@/components/ScrollableFarmList";
 import { SwipeCommitDeleteRow } from "@/components/SwipeCommitDeleteRow";
+import { useOffline } from "@/components/OfflineProvider";
 import { useHiddenReplicaDeletes } from "@/lib/offline/useHiddenReplicaDeletes";
 import {
   applyIncomingScheduleChecks,
@@ -33,6 +32,8 @@ function itemKey(f: FollowUpDueItem) {
   return `${f.farmId}-${f.flockId}-${f.date}-${f.label}`;
 }
 
+const LOADING_ERROR = "Farms on this phone are still loading. Try the check again.";
+
 export function FollowUpsDueList({
   items,
   showDate = false,
@@ -43,12 +44,10 @@ export function FollowUpsDueList({
   /** Dashboard tiles scroll inside the card. A schedule page scrolls with the page. */
   capped?: boolean;
 }) {
-  const router = useRouter();
   const timeZone = useAppTimeZone();
   const { enabled, queue } = useReplicaWrite();
+  const { flushPhonePersist } = useOffline();
   const { visible, remove } = useHiddenReplicaDeletes();
-  const [pendingKey, setPendingKey] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   const userCleared = useRef(new Set<string>());
@@ -69,49 +68,31 @@ export function FollowUpsDueList({
   }
 
   function toggle(item: FollowUpDueItem) {
-    const key = itemKey(item);
     const rememberKey = rememberScheduleCheckKey(item);
-    if (pendingKey === key) return;
     const next = !(checked[rememberKey] ?? item.completed);
     setError(null);
+    if (!enabled) {
+      setError(LOADING_ERROR);
+      return;
+    }
     if (next) userCleared.current.delete(rememberKey);
     else userCleared.current.add(rememberKey);
+    // Paint and write the phone replica in the same turn — do not wait on a
+    // transition or the website, or a tab switch drops the check.
     setChecked((prev) => ({ ...prev, [rememberKey]: next }));
-    setPendingKey(key);
-    startTransition(async () => {
-      if (enabled) {
-        queue(
-          formWrite("toggleFollowUp", {
-            farmId: item.farmId,
-            extra: {
-              farmId: item.farmId,
-              flockId: item.flockId,
-              date: item.date,
-              label: item.label,
-              completed: next,
-            },
-          }),
-        );
-        setPendingKey(null);
-        return;
-      }
-      const result = await toggleFollowUpCompletionAction({
+    queue(
+      formWrite("toggleFollowUp", {
         farmId: item.farmId,
-        flockId: item.flockId,
-        scheduledDate: item.date,
-        label: item.label,
-        completed: next,
-      });
-      setPendingKey(null);
-      if (result.error) {
-        if (next) userCleared.current.add(rememberKey);
-        else userCleared.current.delete(rememberKey);
-        setChecked((prev) => ({ ...prev, [rememberKey]: !next }));
-        setError(result.error);
-        return;
-      }
-      router.refresh();
-    });
+        extra: {
+          farmId: item.farmId,
+          flockId: item.flockId,
+          date: item.date,
+          label: item.label,
+          completed: next,
+        },
+      }),
+    );
+    flushPhonePersist();
   }
 
   const rows = (
@@ -120,7 +101,6 @@ export function FollowUpsDueList({
             {shown.map((f) => {
               const key = itemKey(f);
               const isDone = checked[rememberScheduleCheckKey(f)] ?? f.completed;
-              const isBusy = pending && pendingKey === key;
               return (
                 <li key={key}>
                   <SwipeCommitDeleteRow
@@ -141,15 +121,6 @@ export function FollowUpsDueList({
                             dismissed: true,
                           },
                         },
-                        () =>
-                          toggleFollowUpCompletionAction({
-                            farmId: f.farmId,
-                            flockId: f.flockId,
-                            scheduledDate: f.date,
-                            label: f.label,
-                            completed: true,
-                            dismissed: true,
-                          }),
                       )
                     }
                   >
@@ -165,13 +136,12 @@ export function FollowUpsDueList({
                               : `Mark ${f.farmName} ${f.label} complete`
                           }
                           aria-pressed={isDone}
-                          disabled={isBusy}
                           onClick={() => toggle(f)}
                           className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[5px] border text-[13px] font-black leading-none ${
                             isDone
                               ? "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700"
                               : "border-stone-400 bg-white text-emerald-700 hover:border-emerald-600"
-                          } disabled:opacity-60`}
+                          }`}
                         >
                           {isDone ? "✓" : null}
                         </button>

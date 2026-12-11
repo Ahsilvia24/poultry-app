@@ -1,6 +1,5 @@
 "use client";
 
-import { deleteVisitAction } from "@/app/actions/ops";
 import { ExclusiveSwipeGroup } from "@/components/ExclusiveSwipeGroup";
 import { LoggedVisitTile } from "@/components/LoggedVisitTile";
 import { ReplicaLink } from "@/components/ReplicaLink";
@@ -45,7 +44,6 @@ export function FarmVisitsView({ model }: { model: VisitsPageModel }) {
                     visit.id,
                     "deleteVisit",
                     { id: visit.id, farmId: model.farmId },
-                    () => deleteVisitAction(model.farmId, visit.id),
                   )
                 }
               />
