@@ -163,14 +163,18 @@ export function OfflineRoutes({ children }: { children: ReactNode }) {
     );
     return (
       <div>
-        <PageHeader title="Mortality Entry" />
         {model.farms.length === 0 ? (
-          <p className="text-stone-600">Add an active farm with a flock to enter mortality.</p>
+          <>
+            <PageHeader title="Mortality Entry" />
+            <p className="text-stone-600">Add an active farm with a flock to enter mortality.</p>
+          </>
         ) : (
           <MortalityEntryForm
+            key={`${model.initialFarmId ?? ""}:${params.get("paste") === "1" ? "paste" : "entry"}`}
             farms={model.farms}
             initialFarmId={model.initialFarmId}
             initialHouseFlockId={model.initialHouseFlockId}
+            initialPasteOpen={params.get("paste") === "1"}
             asOfDateKey={model.asOfDateKey}
           />
         )}

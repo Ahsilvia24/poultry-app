@@ -22,7 +22,7 @@ import {
 } from "@/lib/mortality/entryNav";
 import { mortalityGridMaxAge } from "@/lib/weeklyMortalityLayout";
 import { formatNumber } from "@/lib/utils";
-import { Card } from "@/components/ui";
+import { Card, PageHeader } from "@/components/ui";
 import { MortalityPastePanel } from "@/components/MortalityPastePanel";
 import { cn } from "@/lib/utils";
 import { housesToSaveFromPaste } from "@/lib/mortality/paste";
@@ -243,11 +243,13 @@ export function MortalityEntryForm({
   farms,
   initialFarmId,
   initialHouseFlockId,
+  initialPasteOpen = false,
   asOfDateKey,
 }: {
   farms: MortalityFarmPayload[];
   initialFarmId?: string;
   initialHouseFlockId?: string;
+  initialPasteOpen?: boolean;
   /** yyyy-MM-dd from the server so SSR and hydrate agree on bird age / needs-entry. */
   asOfDateKey: string;
 }) {
@@ -286,7 +288,7 @@ export function MortalityEntryForm({
   const [jumpToken, setJumpToken] = useState(0);
   /** Bumps to retry focus after exclusive week expand (Enter / jump). */
   const [focusToken, setFocusToken] = useState(0);
-  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(initialPasteOpen);
   const [applyingPaste, setApplyingPaste] = useState(false);
   const [activeField, setActiveField] = useState<{
     kind: "culls" | "mortality";
@@ -744,8 +746,25 @@ export function MortalityEntryForm({
     openReplica(`/mortality?farmId=${farmId}&houseFlockId=${nextHouseId}`);
   }
 
+  const pasteButton =
+    flock && houses.length > 0 ? (
+      <button
+        type="button"
+        onClick={() => {
+          if (ignoreLeftoverTap()) return;
+          flushSave();
+          setMortField(null);
+          setPasteOpen((open) => !open);
+        }}
+        className="rounded-lg bg-stone-800 px-3 py-2 text-sm font-semibold text-white"
+      >
+        {pasteOpen ? "Close paste" : "Paste mortality"}
+      </button>
+    ) : null;
+
   return (
     <div className="space-y-3">
+      <PageHeader title="Mortality Entry" actions={pasteButton} />
       <div className="space-y-2">
         <div className="-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
           <div className="flex w-max flex-nowrap gap-2">
@@ -772,23 +791,6 @@ export function MortalityEntryForm({
             })}
           </div>
         </div>
-
-        {flock && houses.length > 0 ? (
-          <div>
-            <button
-              type="button"
-              onClick={() => {
-                if (ignoreLeftoverTap()) return;
-                flushSave();
-                setMortField(null);
-                setPasteOpen((open) => !open);
-              }}
-              className="rounded-lg bg-stone-800 px-3 py-2 text-sm font-semibold text-white"
-            >
-              {pasteOpen ? "Close paste" : "Paste mortality"}
-            </button>
-          </div>
-        ) : null}
 
         {pasteOpen && farm && flock ? (
           <MortalityPastePanel

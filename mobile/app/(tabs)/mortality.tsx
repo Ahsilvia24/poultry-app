@@ -266,10 +266,12 @@ export default function MortalityScreen() {
     houseFlockId?: string | string[];
     /** Changes on every Enter mortality tap so same-house re-entry still jumps. */
     jump?: string | string[];
+    paste?: string | string[];
   }>();
   const farmIdParam = paramValue(params.farmId);
   const houseFlockIdParam = paramValue(params.houseFlockId);
   const jumpParam = paramValue(params.jump);
+  const pasteParam = paramValue(params.paste);
   const [farmId, setFarmId] = useState(farmIdParam);
   const [houseFlockId, setHouseFlockId] = useState(houseFlockIdParam);
   const [payload, setPayload] = useState<ReturnType<typeof getMortalityForm> | null>(null);
@@ -278,7 +280,7 @@ export default function MortalityScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
-  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(pasteParam === "1");
   const [applyingPaste, setApplyingPaste] = useState(false);
   const [activeField, setActiveField] = useState<ActiveField | null>(null);
   const [selection, setSelection] = useState<{ start: number; end: number } | undefined>();
@@ -623,6 +625,7 @@ export default function MortalityScreen() {
     useCallback(() => {
       resetKeypad();
       loadFarms();
+      if (pasteParam === "1") setPasteOpen(true);
       const houseId = houseFlockIdParam || houseFlockIdRef.current;
       let jumpTimer: ReturnType<typeof setTimeout> | undefined;
       if (houseId) {
@@ -641,7 +644,7 @@ export default function MortalityScreen() {
         setSelection(undefined);
         navigation.setOptions({ tabBarStyle: { display: "flex" } });
       };
-    }, [farmIdParam, houseFlockIdParam, jumpParam, loadFarms, navigation]),
+    }, [farmIdParam, houseFlockIdParam, jumpParam, pasteParam, loadFarms, navigation]),
   );
 
   useEffect(() => {
@@ -921,7 +924,30 @@ export default function MortalityScreen() {
           scrollEventThrottle={16}
         >
           <Pressable onPress={resetKeypad}>
-          <PageHeader title="Mortality Entry" />
+          <PageHeader
+            title="Mortality Entry"
+            actions={
+              selectedFarm?.activeFlock ? (
+                <Pressable
+                  onPress={() => {
+                    persistRowsForCurrentHouse();
+                    resetKeypad();
+                    setPasteOpen((open) => !open);
+                  }}
+                  style={{
+                    backgroundColor: "#1c1917",
+                    borderRadius: 10,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                  }}
+                >
+                  <Text style={{ color: "#fff", fontWeight: "800" }}>
+                    {pasteOpen ? "Close paste" : "Paste mortality"}
+                  </Text>
+                </Pressable>
+              ) : null
+            }
+          />
 
           <ChipScroller>
             {payload?.farms.map((f) => (
@@ -945,28 +971,6 @@ export default function MortalityScreen() {
               />
             ))}
           </ChipScroller>
-
-          {selectedFarm?.activeFlock ? (
-            <Pressable
-              onPress={() => {
-                persistRowsForCurrentHouse();
-                resetKeypad();
-                setPasteOpen((open) => !open);
-              }}
-              style={{
-                alignSelf: "flex-start",
-                backgroundColor: "#1c1917",
-                borderRadius: 10,
-                paddingHorizontal: 12,
-                paddingVertical: 10,
-                marginBottom: 10,
-              }}
-            >
-              <Text style={{ color: "#fff", fontWeight: "800" }}>
-                {pasteOpen ? "Close paste" : "Paste mortality"}
-              </Text>
-            </Pressable>
-          ) : null}
 
           {pasteOpen && selectedFarm?.activeFlock ? (
             <MortalityPastePanel
