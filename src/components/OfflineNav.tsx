@@ -28,7 +28,7 @@ import { AllServiceFormsView } from "@/components/serviceForms/AllServiceFormsVi
 import { ServiceFarmPicker } from "@/components/serviceForms/ServiceFarmPicker";
 import { ServiceReportFormView } from "@/components/serviceForms/ServiceReportFormView";
 import { ReplicaFarmMissing } from "@/components/ReplicaFarmMissing";
-import { BackCaret, Card, PageHeader } from "@/components/ui";
+import { BackCaret, BackHeader, Card, PageHeader } from "@/components/ui";
 import { useOffline } from "@/components/OfflineProvider";
 import { useOfflineNav } from "@/components/OfflineNavContext";
 import { replicaPath, snapshotHasFarmGraph } from "@/lib/offline/hasFarmGraph";
@@ -163,7 +163,11 @@ export function OfflineRoutes({ children }: { children: ReactNode }) {
       <div>
         {model.farms.length === 0 ? (
           <>
-            <PageHeader title="Mortality Entry" />
+            {farmIdParam ? (
+              <BackHeader href={`/farms/${farmIdParam}`} backLabel="Farm" title="Mortality Entry" />
+            ) : (
+              <PageHeader title="Mortality Entry" />
+            )}
             <p className="text-stone-600">Add an active farm with a flock to enter mortality.</p>
           </>
         ) : (

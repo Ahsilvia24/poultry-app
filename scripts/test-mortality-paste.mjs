@@ -73,6 +73,10 @@ const webForm = read("src/components/MortalityEntryForm.tsx");
 const mobileForm = read("mobile/app/(tabs)/mortality.tsx");
 assert.match(webForm, /Paste mortality/);
 assert.match(webForm, /PageHeader title="Mortality Entry" actions=\{pasteButton\}/);
+assert.match(webForm, /<BackHeader href=\{`\/farms\/\$\{farm\.id\}`\} backLabel="Farm" title="Mortality Entry" \/>/);
+assert.match(webForm, /\{farmLocked \? null : \(\s*<div[^>]*>\s*<div[^>]*>\s*\{farms\.map/);
+assert.match(mobileForm, /onBack=\{backToFarm\}/);
+assert.match(mobileForm, /\{farmLocked \? null : \(\s*<ChipScroller>\s*\{payload\?\.farms\.map/);
 assert.match(read("src/components/OfflineNav.tsx"), /initialPasteOpen=\{params.get\("paste"\) === "1"\}/);
 assert.match(webForm, /saveMortalitySeries/);
 assert.doesNotMatch(

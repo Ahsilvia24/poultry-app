@@ -22,7 +22,7 @@ import {
 } from "@/lib/mortality/entryNav";
 import { mortalityGridMaxAge } from "@/lib/weeklyMortalityLayout";
 import { formatNumber } from "@/lib/utils";
-import { Card, PageHeader } from "@/components/ui";
+import { BackHeader, Card, PageHeader } from "@/components/ui";
 import { MortalityPastePanel } from "@/components/MortalityPastePanel";
 import { cn } from "@/lib/utils";
 import { housesToSaveFromPaste } from "@/lib/mortality/paste";
@@ -261,6 +261,9 @@ export function MortalityEntryForm({
       ? initialFarmId
       : farms.find((f) => f.activeFlock)?.id ?? farms[0]?.id ?? "",
   );
+
+  /** Opened from a farm, so the page is that farm's only: back arrow, no farm picker. */
+  const farmLocked = Boolean(initialFarmId && farms.some((f) => f.id === initialFarmId));
 
   const farm = useMemo(() => farms.find((f) => f.id === farmId) ?? null, [farms, farmId]);
   const flock = farm?.activeFlock ?? null;
@@ -764,33 +767,45 @@ export function MortalityEntryForm({
 
   return (
     <div className="space-y-3">
-      <PageHeader title="Mortality Entry" actions={pasteButton} />
-      <div className="space-y-2">
-        <div className="-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
-          <div className="flex w-max flex-nowrap gap-2">
-            {farms.map((f) => {
-              const active = f.id === farmId;
-              const disabled = !f.activeFlock;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => changeFarm(f.id)}
-                  className={cn(
-                    "shrink-0 rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap",
-                    active
-                      ? "bg-emerald-700 text-white"
-                      : "bg-stone-200 text-stone-800 hover:bg-stone-300",
-                    disabled && "cursor-not-allowed opacity-50 hover:bg-stone-200",
-                  )}
-                >
-                  {f.farmName}
-                </button>
-              );
-            })}
+      {farmLocked && farm ? (
+        <>
+          <BackHeader href={`/farms/${farm.id}`} backLabel="Farm" title="Mortality Entry" />
+          <div className="flex items-center justify-between gap-3">
+            <p className="min-w-0 truncate text-lg font-bold text-stone-900">{farm.farmName}</p>
+            {pasteButton ? <div className="shrink-0">{pasteButton}</div> : null}
           </div>
-        </div>
+        </>
+      ) : (
+        <PageHeader title="Mortality Entry" actions={pasteButton} />
+      )}
+      <div className="space-y-2">
+        {farmLocked ? null : (
+          <div className="-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
+            <div className="flex w-max flex-nowrap gap-2">
+              {farms.map((f) => {
+                const active = f.id === farmId;
+                const disabled = !f.activeFlock;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => changeFarm(f.id)}
+                    className={cn(
+                      "shrink-0 rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap",
+                      active
+                        ? "bg-emerald-700 text-white"
+                        : "bg-stone-200 text-stone-800 hover:bg-stone-300",
+                      disabled && "cursor-not-allowed opacity-50 hover:bg-stone-200",
+                    )}
+                  >
+                    {f.farmName}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {pasteOpen && farm && flock ? (
           <MortalityPastePanel
