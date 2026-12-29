@@ -49,7 +49,8 @@ assert.doesNotMatch(expo, /House \{h\.houseNumber\}/);
 assert.match(view, /title="Weight Projection - Growth Rate"/);
 assert.match(view, /<CustomWeightProjectionSection farms=\{weightFarms\} \/>/);
 
-assert.match(section, /title="Weight Projection - Feed"/);
+assert.match(section, /title = "Weight Projection - Feed"/);
+assert.match(section, /title=\{title\}/);
 assert.doesNotMatch(section, /Custom Weight Projection/);
 
 assert.match(helper, /export function sumFarmRemainingHeadCount/);

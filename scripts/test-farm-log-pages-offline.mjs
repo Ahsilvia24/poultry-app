@@ -347,7 +347,10 @@ assert.match(expoIssues, /SwipeCommitDeleteRow/);
 assert.match(expoIssues, /deleteIssue/);
 
 const farmWeightView = read("src/components/FarmWeightProjectionView.tsx");
-assert.match(farmWeightView, /Weight Projection - Growth Rate/);
+assert.match(farmWeightView, /title="Growth Rate"/);
+assert.match(farmWeightView, /title="Feed Delivered"/);
+assert.doesNotMatch(farmWeightView, /Weight Projection - Growth Rate/);
+assert.doesNotMatch(farmWeightView, /Weight Projection - Feed/);
 assert.match(farmWeightView, /CustomWeightProjectionSection/);
 assert.match(farmWeightView, /lockFarm/);
 assert.match(farmWeightView, /onSaveProjection/);
@@ -363,8 +366,10 @@ assert.match(read("mobile/src/components/WeightProjectionManualTile.tsx"), /writ
 const expoWeight = read("mobile/app/(tabs)/farms/[id]/weight-projection.tsx");
 assert.match(expoWeight, /WeightProjectionTile/);
 assert.match(expoWeight, /WeightProjectionManualTile/);
-assert.match(expoWeight, /Weight Projection - Growth Rate/);
-assert.match(expoWeight, /Weight Projection - Feed/);
+assert.match(expoWeight, /Growth Rate/);
+assert.match(expoWeight, /Feed Delivered/);
+assert.doesNotMatch(expoWeight, /Weight Projection - Growth Rate/);
+assert.doesNotMatch(expoWeight, /Weight Projection - Feed/);
 assert.match(expoWeight, /getFarmDetail/);
 assert.match(expoWeight, /label="Save"/);
 assert.match(expoWeight, /SavedWeightProjectionList/);
