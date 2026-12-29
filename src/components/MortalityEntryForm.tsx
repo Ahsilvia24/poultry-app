@@ -23,7 +23,9 @@ import {
 import { mortalityGridMaxAge } from "@/lib/weeklyMortalityLayout";
 import { formatNumber } from "@/lib/utils";
 import { Card } from "@/components/ui";
+import { MortalityPastePanel } from "@/components/MortalityPastePanel";
 import { cn } from "@/lib/utils";
+import { housesToSaveFromPaste } from "@/lib/mortality/paste";
 import { FixedPhoneKeypad, NumberKeypad } from "@/components/NumberKeypad";
 import { useKeypadNav } from "@/components/KeypadNavContext";
 import { armKeypadPointerGuard, isKeypadGuardActive } from "@/lib/keypadPointerGuard";
@@ -52,6 +54,8 @@ export type MortalityHousePayload = {
 export type MortalityFarmPayload = {
   id: string;
   farmName: string;
+  growerName?: string | null;
+  farmNumber?: string | null;
   activeFlock: {
     id: string;
     flockNumber: string;
@@ -282,6 +286,8 @@ export function MortalityEntryForm({
   const [jumpToken, setJumpToken] = useState(0);
   /** Bumps to retry focus after exclusive week expand (Enter / jump). */
   const [focusToken, setFocusToken] = useState(0);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [applyingPaste, setApplyingPaste] = useState(false);
   const [activeField, setActiveField] = useState<{
     kind: "culls" | "mortality";
     age: number;
@@ -644,6 +650,7 @@ export function MortalityEntryForm({
     }
     flushSave();
     setFarmId(nextFarmId);
+    setPasteOpen(false);
     setSaveStatus("idle");
     setError(null);
     jumpOnHouseLoadRef.current = false;
@@ -653,6 +660,67 @@ export function MortalityEntryForm({
     setRows([]);
     setExpandedWeeks(new Set());
     openReplica(`/mortality?farmId=${nextFarmId}`);
+  }
+
+  function applyPastedMortality(saves: ReturnType<typeof housesToSaveFromPaste>) {
+    const currentFlock = flockRef.current;
+    if (!currentFlock || saves.length === 0) return;
+    flushSave();
+    setApplyingPaste(true);
+    setError(null);
+    try {
+      if (!enabled) {
+        setError("Farms are not loaded on this phone yet. Paste again after the farm list is on the phone.");
+        return;
+      }
+      for (const save of saves) {
+        const house = houses.find((h) => h.houseFlockId === save.house.houseFlockId);
+        const payload = {
+          flockId: house?.flockId || currentFlock.id,
+          houseFlockId: save.house.houseFlockId,
+          mortalityCause: "UNKNOWN" as const,
+          comments: null,
+          isDraft: false,
+          entries: save.entries,
+          clearDates: [] as string[],
+        };
+        const queued = queue(
+          formWrite("saveMortalitySeries", {
+            farmId,
+            extra: payload,
+          }),
+        );
+        if (!queued) {
+          setError("Could not save pasted mortality on this phone.");
+          return;
+        }
+      }
+      const currentSave = saves.find((save) => save.house.houseFlockId === houseFlockId);
+      if (currentSave && house && flock) {
+        const rebuilt = buildRows(
+          housePlacementDate(house, flock),
+          resolveCatchDateKey(flock),
+          {
+            ...house,
+            existingEntries: currentSave.entries.map((entry) => ({
+              mortalityDate: entry.mortalityDate,
+              dailyMortalityCount: entry.dailyMortalityCount,
+              cullCount: entry.cullCount,
+              birdAgeInDays: entry.birdAgeInDays,
+              mortalityCause: "UNKNOWN",
+              comments: null,
+              isDraft: false,
+            })),
+          },
+          asOfDateKey,
+        );
+        setRows(rebuilt);
+      }
+      setPasteOpen(false);
+      setSaveStatus("saved");
+    } finally {
+      setApplyingPaste(false);
+    }
   }
 
   function changeHouse(nextHouseId: string) {
@@ -704,6 +772,56 @@ export function MortalityEntryForm({
             })}
           </div>
         </div>
+
+        {flock && houses.length > 0 ? (
+          <div>
+            <button
+              type="button"
+              onClick={() => {
+                if (ignoreLeftoverTap()) return;
+                flushSave();
+                setMortField(null);
+                setPasteOpen((open) => !open);
+              }}
+              className="rounded-lg bg-stone-800 px-3 py-2 text-sm font-semibold text-white"
+            >
+              {pasteOpen ? "Close paste" : "Paste mortality"}
+            </button>
+          </div>
+        ) : null}
+
+        {pasteOpen && farm && flock ? (
+          <MortalityPastePanel
+            farm={{
+              id: farm.id,
+              farmName: farm.farmName,
+              catchDateKey: resolveCatchDateKey(flock),
+              houses: houses.map((h) => ({
+                houseFlockId: h.houseFlockId,
+                houseNumber: h.houseNumber,
+                placementDate: housePlacementDate(h, flock),
+                placedBirdCount: h.placedBirdCount,
+                existingEntries: h.existingEntries,
+              })),
+            }}
+            farms={farms.map((f) => ({
+              id: f.id,
+              farmName: f.farmName,
+              growerName: f.growerName,
+              farmNumber: f.farmNumber,
+            }))}
+            asOfDateKey={asOfDateKey}
+            applying={applyingPaste}
+            onCancel={() => setPasteOpen(false)}
+            onSwitchFarm={(nextFarmId) => {
+              changeFarm(nextFarmId);
+              setPasteOpen(true);
+            }}
+            onApply={(saves) => {
+              void applyPastedMortality(saves);
+            }}
+          />
+        ) : null}
 
         {houses.length > 0 ? (
           <div className="-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">

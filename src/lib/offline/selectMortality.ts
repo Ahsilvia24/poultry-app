@@ -43,6 +43,8 @@ export function selectMortality(
       return {
         id: farm.id,
         farmName: farm.farmName,
+        growerName: farm.growerName,
+        farmNumber: farm.farmNumber,
         activeFlock: active
           ? {
               id: active.id,

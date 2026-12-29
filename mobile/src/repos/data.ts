@@ -1424,8 +1424,19 @@ export function getMortalityForm(date: string, farmId?: string) {
           [f.id],
         );
         const flock = flocks[0] ?? null;
+        const farmNumber =
+          db.getFirstSync<{ farm_number: string | null }>(
+            "SELECT farm_number FROM farms WHERE id = ?",
+            [f.id],
+          )?.farm_number ?? null;
         if (!flock) {
-          return { id: f.id, farmName: f.farmName, activeFlock: null };
+          return {
+            id: f.id,
+            farmName: f.farmName,
+            growerName: f.growerName,
+            farmNumber,
+            activeFlock: null,
+          };
         }
         const hfs = db.getAllSync<{
           id: string;
@@ -1448,6 +1459,8 @@ export function getMortalityForm(date: string, farmId?: string) {
         return {
           id: f.id,
           farmName: f.farmName,
+          growerName: f.growerName,
+          farmNumber,
           activeFlock: {
             id: flock.id,
             flockNumber:
