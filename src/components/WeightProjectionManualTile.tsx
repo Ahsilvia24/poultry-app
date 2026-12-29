@@ -9,12 +9,15 @@ import type { WeightFarmPayload } from "@/components/ToolsWeightProjections";
 import { Button } from "@/components/ui";
 import { chcFromRemaining } from "@/lib/weight/farmHeadCount";
 import {
+  clearFeedProjectionDraft,
   readFeedProjectionDraft,
   writeFeedProjectionDraft,
 } from "@/lib/weight/feedProjectionDraft";
 import {
   formatManualWeightCopy,
+  manualFeedConsumedPerBird,
   manualProjectedWeightLbs,
+  manualWeightToGainLbs,
   parseManualNumber,
   resolveDefaultConsumptionRate,
   resolveDefaultEfc,
@@ -177,6 +180,30 @@ export function WeightProjectionManualTile({
 
   const band = projected != null ? catchWeightBandFromLbs(projected) : null;
   const catchWeightLbs = band?.find((p) => p.key === "catch")?.weightLbs ?? null;
+  const fcpb = (() => {
+    const totalFeedLbs = parseManualNumber(tf);
+    const inventoryLbs = parseManualNumber(inv);
+    const currentHeadCount = parseManualNumber(chc);
+    if (totalFeedLbs == null || inventoryLbs == null || currentHeadCount == null) return null;
+    return manualFeedConsumedPerBird({ totalFeedLbs, inventoryLbs, currentHeadCount });
+  })();
+  const weightToGainLbs = (() => {
+    const consumptionRateLbsPerBirdDay = parseManualNumber(cr);
+    const daysToKill = parseManualNumber(dtk);
+    const expectedFeedConversion = parseManualNumber(efc);
+    if (
+      consumptionRateLbsPerBirdDay == null ||
+      daysToKill == null ||
+      expectedFeedConversion == null
+    ) {
+      return null;
+    }
+    return manualWeightToGainLbs({
+      consumptionRateLbsPerBirdDay,
+      daysToKill,
+      expectedFeedConversion,
+    });
+  })();
   const copyText = formatManualWeightCopy({
     catchWeightLbs,
     tf,
@@ -208,6 +235,23 @@ export function WeightProjectionManualTile({
     setFarmId(nextFarmId);
   }
 
+  function clearFeedFields() {
+    const farm = farms.find((row) => row.id === farmId) ?? farms[0];
+    setActive(null);
+    setTf("");
+    setInv("");
+    setDtk("");
+    setChc(chcFromRemaining(farm?.currentHeadCount));
+    setCr(String(defaultCr));
+    setEfc(String(defaultEfc));
+    draftDirty.current = false;
+    if (farmId) clearFeedProjectionDraft(farmId);
+  }
+
+  function formatCalc(value: number | null) {
+    return value == null ? "—" : value.toFixed(2);
+  }
+
   return (
     <div className="space-y-3">
       {farms.length > 1 ? (
@@ -232,10 +276,10 @@ export function WeightProjectionManualTile({
       ) : null}
 
       <div className="divide-y divide-stone-100">
-        {FIELDS.map((field) => {
+        {FIELDS.flatMap((field) => {
           const raw = values[field.key];
           const selected = active === field.key;
-          return (
+          const rows = [
             <button
               key={field.key}
               type="button"
@@ -259,8 +303,35 @@ export function WeightProjectionManualTile({
                   </span>
                 ) : null}
               </span>
-            </button>
-          );
+            </button>,
+          ];
+          if (field.key === "dtk") {
+            rows.push(
+              <div key="weight-to-gain" className="flex w-full items-baseline justify-between gap-3 py-2">
+                <span className="text-sm font-semibold text-stone-500">Weight to Gain</span>
+                <span className="font-semibold tabular-nums text-stone-900">
+                  {formatCalc(weightToGainLbs)}
+                  {weightToGainLbs != null ? (
+                    <span className="ml-1 text-sm font-medium text-stone-400">lb</span>
+                  ) : null}
+                </span>
+              </div>,
+            );
+          }
+          if (field.key === "efc") {
+            rows.push(
+              <div key="fcpb" className="flex w-full items-baseline justify-between gap-3 py-2">
+                <span className="text-sm font-semibold text-stone-500">FCPB</span>
+                <span className="font-semibold tabular-nums text-stone-900">
+                  {formatCalc(fcpb)}
+                  {fcpb != null ? (
+                    <span className="ml-1 text-sm font-medium text-stone-400">lb</span>
+                  ) : null}
+                </span>
+              </div>,
+            );
+          }
+          return rows;
         })}
       </div>
 
@@ -278,17 +349,21 @@ export function WeightProjectionManualTile({
       )}
 
       {onSaveProjection ? (
-        <Button
-          type="button"
-          className="w-full"
-          disabled={catchWeightLbs == null || catchWeightLbs <= 0}
-          onClick={() => {
-            if (catchWeightLbs == null || catchWeightLbs <= 0) return;
-            onSaveProjection(catchWeightLbs);
-          }}
-        >
-          Save
-        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button type="button" variant="secondary" onClick={clearFeedFields}>
+            Clear
+          </Button>
+          <Button
+            type="button"
+            disabled={catchWeightLbs == null || catchWeightLbs <= 0}
+            onClick={() => {
+              if (catchWeightLbs == null || catchWeightLbs <= 0) return;
+              onSaveProjection(catchWeightLbs);
+            }}
+          >
+            Save
+          </Button>
+        </div>
       ) : null}
 
       {active && activeMeta ? (

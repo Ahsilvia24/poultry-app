@@ -12,6 +12,14 @@ const helper = readFileSync(join(root, "src/lib/weight/farmHeadCount.ts"), "utf8
 
 assert.match(web, /Tap the numbers to calculate/);
 assert.match(web, /label: "TFD"/);
+assert.match(web, /Weight to Gain/);
+assert.match(web, /FCPB/);
+assert.match(web, /Clear/);
+assert.match(web, /clearFeedProjectionDraft/);
+assert.match(expo, /Weight to Gain/);
+assert.match(expo, /FCPB/);
+assert.match(expo, /Clear/);
+assert.match(expo, /clearFeedProjectionDraft/);
 assert.match(web, /formatManualWeightCopy/);
 assert.match(web, /onCopyTextChange/);
 assert.match(web, /data-wp-feed-farms/);
