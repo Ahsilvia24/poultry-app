@@ -8,6 +8,10 @@ import { useOffline } from "@/components/OfflineProvider";
 import type { WeightFarmPayload } from "@/components/ToolsWeightProjections";
 import { chcFromRemaining } from "@/lib/weight/farmHeadCount";
 import {
+  readFeedProjectionDraft,
+  writeFeedProjectionDraft,
+} from "@/lib/weight/feedProjectionDraft";
+import {
   formatManualWeightCopy,
   manualProjectedWeightLbs,
   parseManualNumber,
@@ -65,15 +69,10 @@ export function WeightProjectionManualTile({
   const [active, setActive] = useState<FieldKey | null>(null);
   const [replaceOnType, setReplaceOnType] = useState(false);
   const [farmId, setFarmId] = useState("");
+  const [draftReady, setDraftReady] = useState(false);
   const seededDefaults = useRef(false);
-
-  useEffect(() => {
-    if (seededDefaults.current) return;
-    if (!snapshot) return;
-    setCr(String(defaultCr));
-    setEfc(String(defaultEfc));
-    seededDefaults.current = true;
-  }, [snapshot, defaultCr, defaultEfc]);
+  const loadedFarmId = useRef("");
+  const draftDirty = useRef(false);
 
   const values: Record<FieldKey, string> = { tf, inv, chc, cr, dtk, efc };
   const setters: Record<FieldKey, (next: string) => void> = {
@@ -98,8 +97,52 @@ export function WeightProjectionManualTile({
     const only = farms[0];
     if (!only) return;
     setFarmId(only.id);
-    setChc(chcFromRemaining(only.currentHeadCount));
   }, [farmId, farms]);
+
+  useEffect(() => {
+    if (!farmId || loadedFarmId.current === farmId) return;
+    const farm = farms.find((row) => row.id === farmId);
+    const draft = readFeedProjectionDraft(farmId);
+    if (draft) {
+      setTf(draft.tf);
+      setInv(draft.inv);
+      setChc(draft.chc);
+      setCr(draft.cr);
+      setDtk(draft.dtk);
+      setEfc(draft.efc);
+      seededDefaults.current = true;
+    } else {
+      setTf("");
+      setInv("");
+      setDtk("");
+      setChc(chcFromRemaining(farm?.currentHeadCount));
+      setCr(String(defaultCr));
+      setEfc(String(defaultEfc));
+      seededDefaults.current = Boolean(snapshot);
+    }
+    loadedFarmId.current = farmId;
+    draftDirty.current = false;
+    setDraftReady(true);
+    // Farm list identity changes on parent renders. Load once per farm.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [farmId]);
+
+  useEffect(() => {
+    if (seededDefaults.current) return;
+    if (!snapshot) return;
+    if (farmId && readFeedProjectionDraft(farmId)) {
+      seededDefaults.current = true;
+      return;
+    }
+    setCr(String(defaultCr));
+    setEfc(String(defaultEfc));
+    seededDefaults.current = true;
+  }, [snapshot, defaultCr, defaultEfc, farmId]);
+
+  useEffect(() => {
+    if (!draftReady || !draftDirty.current || !farmId || loadedFarmId.current !== farmId) return;
+    writeFeedProjectionDraft(farmId, { tf, inv, chc, cr, dtk, efc });
+  }, [draftReady, farmId, tf, inv, chc, cr, dtk, efc]);
 
   const projected = useMemo(() => {
     const totalFeedLbs = parseManualNumber(tf);
@@ -150,13 +193,15 @@ export function WeightProjectionManualTile({
     const current = values[active];
     const next = appendKeypadDigit(replaceOnType ? "" : current, d, activeMeta?.decimal ?? false);
     setReplaceOnType(false);
+    draftDirty.current = true;
     setters[active](next);
   }
 
   function selectFarm(nextFarmId: string) {
+    if (nextFarmId === farmId) return;
+    setDraftReady(false);
+    loadedFarmId.current = "";
     setFarmId(nextFarmId);
-    const farm = farms.find((f) => f.id === nextFarmId);
-    setChc(chcFromRemaining(farm?.currentHeadCount));
   }
 
   return (
@@ -233,6 +278,7 @@ export function WeightProjectionManualTile({
           <NumberKeypad
             onDigit={onDigit}
             onBackspace={() => {
+              draftDirty.current = true;
               setters[active](backspaceKeypadValue(values[active]));
               setReplaceOnType(false);
             }}

@@ -346,8 +346,22 @@ assert.match(expoIssues, /listFarmIssues/);
 assert.match(expoIssues, /SwipeCommitDeleteRow/);
 assert.match(expoIssues, /deleteIssue/);
 
+const farmWeightView = read("src/components/FarmWeightProjectionView.tsx");
+assert.match(farmWeightView, /Weight Projection - Growth Rate/);
+assert.match(farmWeightView, /CustomWeightProjectionSection/);
+assert.match(farmWeightView, /lockFarm/);
+assert.doesNotMatch(farmWeightView, /farms\.map/);
+
+const feedDraft = read("src/lib/weight/feedProjectionDraft.ts");
+assert.match(feedDraft, /poultry\.weightProjection\.feed\./);
+assert.match(read("src/components/WeightProjectionManualTile.tsx"), /writeFeedProjectionDraft/);
+assert.match(read("mobile/src/components/WeightProjectionManualTile.tsx"), /writeFeedProjectionDraft/);
+
 const expoWeight = read("mobile/app/(tabs)/farms/[id]/weight-projection.tsx");
 assert.match(expoWeight, /WeightProjectionTile/);
+assert.match(expoWeight, /WeightProjectionManualTile/);
+assert.match(expoWeight, /Weight Projection - Growth Rate/);
+assert.match(expoWeight, /Weight Projection - Feed/);
 assert.match(expoWeight, /getFarmDetail/);
 
 const expoFeed = read("mobile/app/(tabs)/farms/[id]/feed/index.tsx");

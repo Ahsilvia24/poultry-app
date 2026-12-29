@@ -17,6 +17,8 @@ assert.match(web, /onCopyTextChange/);
 assert.match(web, /data-wp-feed-farms/);
 assert.match(web, /selectFarm/);
 assert.match(web, /chcFromRemaining/);
+assert.match(web, /readFeedProjectionDraft/);
+assert.match(web, /writeFeedProjectionDraft/);
 assert.match(web, /overflow-x-auto/);
 assert.doesNotMatch(web, /House \{h\.houseNumber\}/);
 
