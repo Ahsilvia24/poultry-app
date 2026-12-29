@@ -11,13 +11,23 @@ const section = readFileSync(join(root, "src/components/CustomWeightProjectionSe
 const helper = readFileSync(join(root, "src/lib/weight/farmHeadCount.ts"), "utf8");
 
 assert.match(web, /Tap the numbers to calculate/);
-assert.match(web, /label: "TFD"/);
+assert.match(web, /label: "Total Feed Delivered"/);
+assert.match(web, /label: "Inventory"/);
+assert.match(web, /label: "Current Head Count"/);
+assert.match(web, /label: "Consumption Rate"/);
+assert.match(web, /label: "Days to Kill"/);
+assert.match(web, /label: "Expected Feed Conversion"/);
+assert.match(web, /Feed Consumed Per Bird/);
 assert.match(web, /Weight to Gain/);
-assert.match(web, /FCPB/);
+assert.doesNotMatch(web, /label: "TFD"/);
+assert.doesNotMatch(web, />FCPB</);
 assert.match(web, /Clear/);
 assert.match(web, /clearFeedProjectionDraft/);
+assert.match(expo, /label: "Total Feed Delivered"/);
+assert.match(expo, /Feed Consumed Per Bird/);
 assert.match(expo, /Weight to Gain/);
-assert.match(expo, /FCPB/);
+assert.doesNotMatch(expo, /label: "TF"/);
+assert.doesNotMatch(expo, />FCPB</);
 assert.match(expo, /Clear/);
 assert.match(expo, /clearFeedProjectionDraft/);
 assert.match(web, /formatManualWeightCopy/);
