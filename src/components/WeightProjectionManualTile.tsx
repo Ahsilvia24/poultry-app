@@ -33,12 +33,12 @@ const FIELDS: Array<{
   decimal: boolean;
   tripleZero: boolean;
 }> = [
-  { key: "tf", label: "TFD", unit: "lb", decimal: false, tripleZero: true },
-  { key: "inv", label: "INV", unit: "lb", decimal: false, tripleZero: true },
-  { key: "chc", label: "CHC", unit: "", decimal: false, tripleZero: true },
-  { key: "cr", label: "CR", unit: "lb/bird/day", decimal: true, tripleZero: false },
-  { key: "dtk", label: "DTK", unit: "days", decimal: true, tripleZero: false },
-  { key: "efc", label: "EFC", unit: "", decimal: true, tripleZero: false },
+  { key: "tf", label: "Total Feed Delivered", unit: "lb", decimal: false, tripleZero: true },
+  { key: "inv", label: "Inventory", unit: "lb", decimal: false, tripleZero: true },
+  { key: "chc", label: "Current Head Count", unit: "", decimal: false, tripleZero: true },
+  { key: "cr", label: "Consumption Rate", unit: "lb/bird/day", decimal: true, tripleZero: false },
+  { key: "dtk", label: "Days to Kill", unit: "days", decimal: true, tripleZero: false },
+  { key: "efc", label: "Expected Feed Conversion", unit: "", decimal: true, tripleZero: false },
 ];
 
 function formatField(key: FieldKey, raw: string) {
@@ -321,7 +321,7 @@ export function WeightProjectionManualTile({
           if (field.key === "efc") {
             rows.push(
               <div key="fcpb" className="flex w-full items-baseline justify-between gap-3 py-2">
-                <span className="text-sm font-semibold text-stone-500">FCPB</span>
+                <span className="text-sm font-semibold text-stone-500">Feed Consumed Per Bird</span>
                 <span className="font-semibold tabular-nums text-stone-900">
                   {formatCalc(fcpb)}
                   {fcpb != null ? (

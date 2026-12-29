@@ -30,7 +30,8 @@ assert.doesNotMatch(toolsWp, /ageDaysText/);
 assert.doesNotMatch(toolsWp, /use age of bird/);
 assert.match(toolsWp, /House \{h\.houseNumber\}/);
 
-assert.match(manual, /label: "TFD"/);
+assert.match(manual, /label: "Total Feed Delivered"/);
+assert.doesNotMatch(manual, /label: "TFD"/);
 assert.doesNotMatch(manual, /label: "TF",/);
 assert.match(manual, /formatManualWeightCopy/);
 assert.match(manual, /p\.key === "catch"/);

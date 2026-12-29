@@ -30,12 +30,12 @@ const FIELDS: Array<{
   decimal: boolean;
   tripleZero: boolean;
 }> = [
-  { key: "tf", label: "TF", unit: "lb", decimal: false, tripleZero: true },
-  { key: "inv", label: "INV", unit: "lb", decimal: false, tripleZero: true },
-  { key: "chc", label: "CHC", unit: "", decimal: false, tripleZero: true },
-  { key: "cr", label: "CR", unit: "lb/bird/day", decimal: true, tripleZero: false },
-  { key: "dtk", label: "DTK", unit: "days", decimal: true, tripleZero: false },
-  { key: "efc", label: "EFC", unit: "", decimal: true, tripleZero: false },
+  { key: "tf", label: "Total Feed Delivered", unit: "lb", decimal: false, tripleZero: true },
+  { key: "inv", label: "Inventory", unit: "lb", decimal: false, tripleZero: true },
+  { key: "chc", label: "Current Head Count", unit: "", decimal: false, tripleZero: true },
+  { key: "cr", label: "Consumption Rate", unit: "lb/bird/day", decimal: true, tripleZero: false },
+  { key: "dtk", label: "Days to Kill", unit: "days", decimal: true, tripleZero: false },
+  { key: "efc", label: "Expected Feed Conversion", unit: "", decimal: true, tripleZero: false },
 ];
 
 function chcFromRemaining(remaining: number | null | undefined): string {
@@ -303,7 +303,9 @@ export function WeightProjectionManualTile({
                   borderBottomColor: "#f5f5f4",
                 }}
               >
-                <Text style={{ fontSize: 13, fontWeight: "700", color: colors.muted }}>FCPB</Text>
+                <Text style={{ fontSize: 13, fontWeight: "700", color: colors.muted }}>
+                  Feed Consumed Per Bird
+                </Text>
                 <Text style={{ fontSize: 16, fontWeight: "800", color: colors.text }}>
                   {formatCalc(fcpb)}
                   {fcpb != null ? (
