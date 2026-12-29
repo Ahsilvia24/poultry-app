@@ -38,6 +38,13 @@ const mobileParsed = mobile.parseMortalityPaste(sample);
 assert.equal(mobileParsed.days[0].dateKey, parsed.days[0].dateKey);
 assert.equal(mobileParsed.days[1].farms[0].houses[3].count, 478);
 
+for (const parse of [parseMortalityPaste, mobile.parseMortalityPaste]) {
+  const farmFirst = parse("Sugar loaf creek\n12/29/26 \nH1: 82\nH2: 77");
+  assert.deepEqual(farmFirst.errors, []);
+  assert.equal(farmFirst.days[0].farms[0].farmName, "Sugar loaf creek");
+  assert.deepEqual(farmFirst.days[0].farms[0].houses.map((h) => h.count), [82, 77]);
+}
+
 const farms = [
   { id: "farm-archey", farmName: "Archey Farms", growerName: "Archey" },
   { id: "oak", farmName: "Oak Hollow" },

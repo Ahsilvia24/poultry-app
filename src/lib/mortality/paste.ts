@@ -25,6 +25,8 @@ export type PastedMortalityDay = {
 export type MortalityPasteParse = {
   days: PastedMortalityDay[];
   undatedHouses: PastedHouseCount[];
+  /** Farm named above an undated list. Kept so the farm match still runs once a date is picked. */
+  undatedFarmName: string;
   needsDate: boolean;
   errors: string[];
   warnings: string[];
@@ -98,6 +100,8 @@ export type MortalityPasteQc = {
 
 const DATE_MDY = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/;
 const DATE_ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
+/** "House 1", "Hse 1", "H1", "H#1" */
+const HOUSE_PREFIX = /^(?:house|hse|hs|h)\s*#?\s*(?=\d)/i;
 const HOUSE_COUNT = /^(\d{1,2})\s*[-–—:]\s*([\d,]+)$/;
 
 export function normalizeFarmName(name: string) {
@@ -347,11 +351,13 @@ function mortAndCull(total: number, cull: number) {
 }
 
 function parseHouseLine(
-  line: string,
+  rawLine: string,
   order: ColumnOrder,
 ): { houseNumber: number; count: number; cullCount: number | null; checksumError?: string } | null {
-  const slash = line.match(
-    /^house\s*(\d{1,2})\s*[-–—:]\s*([\d,]+)\s*\/\s*([\d,]+)(?:\s*=\s*([\d,]+))?$/i,
+  const prefixed = HOUSE_PREFIX.test(rawLine);
+  const line = rawLine.replace(HOUSE_PREFIX, "");
+  const slash = prefixed && line.match(
+    /^(\d{1,2})\s*[-–—:]\s*([\d,]+)\s*\/\s*([\d,]+)(?:\s*=\s*([\d,]+))?$/,
   );
   if (slash) {
     const houseNumber = Number(slash[1]);
@@ -372,10 +378,8 @@ function parseHouseLine(
     return { houseNumber, ...mortAndCull(total, cull) };
   }
 
-  const named = line.match(/^house\s*(\d{1,2})\.?\s+([\d,]+)(?:\s+([\d,]+))?$/i);
-  const numbered = line.match(/^(\d{1,2})\.?\s+([\d,]+)(?:\s+([\d,]+))?$/);
+  const match = line.match(/^(\d{1,2})[.:]?\s+([\d,]+)(?:\s+([\d,]+))?$/);
   const dashed = line.match(HOUSE_COUNT);
-  const match = named ?? numbered;
   if (match) {
     const houseNumber = Number(match[1]);
     const first = parseCount(match[2] ?? "");
@@ -425,6 +429,8 @@ export function parseMortalityPaste(text: string): MortalityPasteParse {
   let day: PastedMortalityDay | null = null;
   let order: ColumnOrder = "dead-cull";
   let sawHeader = false;
+  /** Farm written above the date. Covers every later day that does not name a farm. */
+  let leadingFarm: { name: string; line: number } | null = null;
 
   for (let i = 0; i < lines.length; i++) {
     const lineNo = i + 1;
@@ -449,12 +455,19 @@ export function parseMortalityPaste(text: string): MortalityPasteParse {
           `Line ${lineNo}: ${line} does not match the calendar weekday for ${formatPasteDate(dateKey)}.`,
         );
       }
+      // A farm name with no counts right before a new date heads that date, not the previous one.
+      const trailing = currentFarm(day);
+      if (day && trailing && trailing.farmName && trailing.houses.length === 0 && day.farms.length > 1) {
+        day.farms.pop();
+        leadingFarm = { name: trailing.farmName, line: trailing.line };
+      }
       day = { dateKey, rawDate: line, line: lineNo, farms: [] };
       days.push(day);
       continue;
     }
 
-    const slashLine = /^house\s*\d{1,2}\s*[-–—:]\s*[\d,]+\s*\/\s*[\d,]+/i.test(line);
+    const slashLine =
+      HOUSE_PREFIX.test(line) && /\d{1,2}\s*[-–—:]\s*[\d,]+\s*\/\s*[\d,]+/.test(line);
     const lineOrder = sawHeader ? order : slashLine ? "cull-dead" : "dead-cull";
     const house = parseHouseLine(line, lineOrder);
     if (house) {
@@ -471,7 +484,7 @@ export function parseMortalityPaste(text: string): MortalityPasteParse {
       }
       let farm = currentFarm(day);
       if (!farm) {
-        farm = { farmName: "", houses: [], line: lineNo };
+        farm = { farmName: leadingFarm?.name ?? "", houses: [], line: leadingFarm?.line ?? lineNo };
         day.farms.push(farm);
       }
       pushHouse(farm.houses, house, lineNo, errors);
@@ -479,6 +492,12 @@ export function parseMortalityPaste(text: string): MortalityPasteParse {
     }
 
     if (!day) {
+      const couldBeFarm =
+        /[a-z]/i.test(line) && !HOUSE_PREFIX.test(line) && !/^\d{1,2}[/-]\d/.test(line);
+      if (couldBeFarm && !leadingFarm && undatedHouses.length === 0) {
+        leadingFarm = { name: line, line: lineNo };
+        continue;
+      }
       errors.push(`Line ${lineNo}: "${line}" is not a date or house count.`);
       continue;
     }
@@ -569,6 +588,7 @@ export function parseMortalityPaste(text: string): MortalityPasteParse {
   return {
     days,
     undatedHouses,
+    undatedFarmName: undatedHouses.length > 0 ? (leadingFarm?.name ?? "") : "",
     needsDate: undatedHouses.length > 0 && days.length === 0,
     errors,
     warnings,
@@ -585,7 +605,7 @@ export function assignUndatedPasteDate(parse: MortalityPasteParse, dateKey: stri
         dateKey,
         rawDate: formatPasteDate(dateKey),
         line: 0,
-        farms: [{ farmName: "", houses: parse.undatedHouses, line: 0 }],
+        farms: [{ farmName: parse.undatedFarmName, houses: parse.undatedHouses, line: 0 }],
       },
     ],
   };
