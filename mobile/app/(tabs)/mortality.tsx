@@ -39,6 +39,8 @@ import {
   PageHeader,
   formatNumber,
 } from "../../src/components/ui";
+import { MortalityPastePanel } from "../../src/components/MortalityPastePanel";
+import { housesToSaveFromPaste } from "../../src/lib/mortalityPaste";
 
 const WEEK_SCROLL_PAD = 8;
 
@@ -276,6 +278,8 @@ export default function MortalityScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [applyingPaste, setApplyingPaste] = useState(false);
   const [activeField, setActiveField] = useState<ActiveField | null>(null);
   const [selection, setSelection] = useState<{ start: number; end: number } | undefined>();
   const inputRefs = useRef(new Map<string, TextInputType>());
@@ -324,6 +328,28 @@ export default function MortalityScreen() {
       });
     } catch {
       // Best-effort when switching context / unmounting
+    }
+  }
+
+  function applyPastedMortality(saves: ReturnType<typeof housesToSaveFromPaste>) {
+    persistRowsForCurrentHouse();
+    setApplyingPaste(true);
+    setError(null);
+    try {
+      for (const save of saves) {
+        saveHouseMortalitySeries({
+          houseFlockId: save.house.houseFlockId,
+          entries: save.entries,
+        });
+      }
+      setPayload(getMortalityForm(todayKey(), undefined));
+      if (houseFlockIdRef.current) loadGrid({ jump: false });
+      setPasteOpen(false);
+      setSaveStatus("saved");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save pasted mortality on this phone.");
+    } finally {
+      setApplyingPaste(false);
     }
   }
 
@@ -909,6 +935,7 @@ export default function MortalityScreen() {
                   jumpOnLoadRef.current = false;
                   setFarmId(f.id);
                   setHouseFlockId("");
+                  setPasteOpen(false);
                   setFarmNavContext({ farmId: f.id, houseFlockId: null });
                   setRows([]);
                   setExpandedWeeks(new Set());
@@ -918,6 +945,72 @@ export default function MortalityScreen() {
               />
             ))}
           </ChipScroller>
+
+          {selectedFarm?.activeFlock ? (
+            <Pressable
+              onPress={() => {
+                persistRowsForCurrentHouse();
+                resetKeypad();
+                setPasteOpen((open) => !open);
+              }}
+              style={{
+                alignSelf: "flex-start",
+                backgroundColor: "#1c1917",
+                borderRadius: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                marginBottom: 10,
+              }}
+            >
+              <Text style={{ color: "#fff", fontWeight: "800" }}>
+                {pasteOpen ? "Close paste" : "Paste mortality"}
+              </Text>
+            </Pressable>
+          ) : null}
+
+          {pasteOpen && selectedFarm?.activeFlock ? (
+            <MortalityPastePanel
+              farm={{
+                id: selectedFarm.id,
+                farmName: selectedFarm.farmName,
+                catchDateKey: selectedFarm.activeFlock.houses[0]
+                  ? getHouseMortalitySeries(selectedFarm.activeFlock.houses[0].houseFlockId)
+                      .projectedCatchDate
+                  : selectedFarm.activeFlock.placementDate,
+                houses: selectedFarm.activeFlock.houses.map((h) => {
+                  const series = getHouseMortalitySeries(h.houseFlockId);
+                  return {
+                    houseFlockId: h.houseFlockId,
+                    houseNumber: h.houseNumber,
+                    placementDate: series.placementDate,
+                    placedBirdCount: series.placedBirdCount,
+                    existingEntries: series.records.map((record) => ({
+                      mortalityDate: record.mortality_date,
+                      dailyMortalityCount: record.daily_mortality_count,
+                      cullCount: record.cull_count,
+                    })),
+                  };
+                }),
+              }}
+              farms={(payload?.farms ?? []).map((f) => ({
+                id: f.id,
+                farmName: f.farmName,
+                growerName: f.growerName,
+                farmNumber: f.farmNumber,
+              }))}
+              asOfDateKey={todayKey()}
+              applying={applyingPaste}
+              onCancel={() => setPasteOpen(false)}
+              onSwitchFarm={(nextFarmId) => {
+                persistRowsForCurrentHouse();
+                setFarmId(nextFarmId);
+                setHouseFlockId("");
+                setRows([]);
+                setPasteOpen(true);
+              }}
+              onApply={(saves) => applyPastedMortality(saves)}
+            />
+          ) : null}
 
           {selectedFarm?.activeFlock ? (
             <ChipScroller>
