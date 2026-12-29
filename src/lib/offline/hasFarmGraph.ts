@@ -86,7 +86,9 @@ export function isReplicaHref(href: string): boolean {
     pathname,
   );
   if (farm && farm[1] !== "new") return true;
+  const farmWeight = /^\/farms\/([^/]+)\/weight-projection$/.exec(pathname);
+  if (farmWeight && farmWeight[1] !== "new") return true;
   const farmLogs =
-    /^\/farms\/([^/]+)\/(visits|generators|issues|litter|feed)(?:\/([^/]+))?$/.exec(pathname);
+    /^\/farms\/([^/]+)\/(visits|generators|issues|feed)(?:\/([^/]+))?$/.exec(pathname);
   return Boolean(farmLogs && farmLogs[1] !== "new");
 }

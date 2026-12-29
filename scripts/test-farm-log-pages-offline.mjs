@@ -13,14 +13,17 @@ assert.ok(existsSync(join(root, "src/components/FarmLogListTile.tsx")));
 assert.ok(existsSync(join(root, "src/app/(dashboard)/farms/[id]/issues/page.tsx")));
 assert.ok(existsSync(join(root, "src/app/(dashboard)/farms/[id]/issues/new/page.tsx")));
 assert.ok(existsSync(join(root, "src/app/(dashboard)/farms/[id]/issues/[issueId]/page.tsx")));
-assert.ok(existsSync(join(root, "src/app/(dashboard)/farms/[id]/litter/page.tsx")));
-assert.ok(existsSync(join(root, "src/app/(dashboard)/farms/[id]/litter/new/page.tsx")));
-assert.ok(existsSync(join(root, "src/app/(dashboard)/farms/[id]/litter/[eventId]/page.tsx")));
+assert.equal(existsSync(join(root, "src/components/FarmLitterView.tsx")), false);
+assert.equal(existsSync(join(root, "src/components/FarmLitterPageClient.tsx")), false);
+assert.equal(existsSync(join(root, "src/components/FarmLitterFormView.tsx")), false);
+assert.equal(existsSync(join(root, "mobile/app/(tabs)/farms/[id]/litter/index.tsx")), false);
+assert.equal(existsSync(join(root, "mobile/app/(tabs)/farms/[id]/record-litter.tsx")), false);
+assert.ok(existsSync(join(root, "src/app/(dashboard)/farms/[id]/weight-projection/page.tsx")));
+assert.ok(existsSync(join(root, "mobile/app/(tabs)/farms/[id]/weight-projection.tsx")));
 assert.ok(existsSync(join(root, "src/app/(dashboard)/farms/[id]/feed/page.tsx")));
 assert.ok(existsSync(join(root, "src/app/(dashboard)/farms/[id]/feed/new/page.tsx")));
 assert.ok(existsSync(join(root, "src/app/(dashboard)/farms/[id]/feed/[deliveryId]/page.tsx")));
 assert.ok(existsSync(join(root, "mobile/app/(tabs)/farms/[id]/issues/index.tsx")));
-assert.ok(existsSync(join(root, "mobile/app/(tabs)/farms/[id]/litter/index.tsx")));
 assert.ok(existsSync(join(root, "mobile/app/(tabs)/farms/[id]/feed/index.tsx")));
 assert.equal(existsSync(join(root, "src/components/FarmIssuesSection.tsx")), false);
 assert.equal(existsSync(join(root, "src/components/FarmLitterSection.tsx")), false);
@@ -32,12 +35,16 @@ const { selectIssue, selectIssues } = await import(join(root, "src/lib/offline/s
 const { selectLitter, selectLitterEvent } = await import(join(root, "src/lib/offline/selectLitter.ts"));
 const { selectFeed, selectFeedDelivery } = await import(join(root, "src/lib/offline/selectFeed.ts"));
 
-for (const kind of ["issues", "litter", "feed"]) {
+for (const kind of ["issues", "feed"]) {
   assert.equal(isReplicaHref(`/farms/abc/${kind}`), true);
   assert.equal(isReplicaHref(`/farms/abc/${kind}/new`), true);
   assert.equal(isReplicaHref(`/farms/abc/${kind}/row-1`), true);
   assert.equal(isReplicaHref(`/farms/new/${kind}`), false);
 }
+assert.equal(isReplicaHref("/farms/abc/weight-projection"), true);
+assert.equal(isReplicaHref("/farms/new/weight-projection"), false);
+assert.equal(isReplicaHref("/farms/abc/litter"), false);
+assert.equal(isReplicaHref("/farms/abc/litter/new"), false);
 
 function snapshot() {
   return {
@@ -277,7 +284,6 @@ assert.doesNotMatch(visitTile, /<ReplicaLink/);
 for (const file of [
   "src/components/FarmVisitsView.tsx",
   "src/components/FarmIssuesView.tsx",
-  "src/components/FarmLitterView.tsx",
   "src/components/FarmFeedView.tsx",
 ]) {
   const src = read(file);
@@ -294,21 +300,25 @@ assert.equal(Array.isArray(missingVisits.visits), true);
 
 const nav = read("src/components/OfflineNav.tsx");
 assert.match(nav, /selectIssues/);
-assert.match(nav, /selectLitter/);
 assert.match(nav, /selectFeed/);
 assert.match(nav, /FarmIssuesView/);
-assert.match(nav, /FarmLitterView/);
+assert.match(nav, /FarmWeightProjectionView/);
 assert.match(nav, /FarmFeedView/);
 assert.match(nav, /issuesList/);
-assert.match(nav, /litterList/);
+assert.match(nav, /farmWeight/);
 assert.match(nav, /feedList/);
+assert.doesNotMatch(nav, /FarmLitterView/);
+assert.doesNotMatch(nav, /litterList/);
 
 const links = read("src/components/FarmQuickLinks.tsx");
 assert.match(links, /issuesHref = `\/farms\/\$\{farmId\}\/issues`/);
-assert.match(links, /litterHref = `\/farms\/\$\{farmId\}\/litter`/);
+assert.match(links, /weightHref = `\/farms\/\$\{farmId\}\/weight-projection`/);
 assert.match(links, /mortalityHref = `\/mortality\?farmId=\$\{farmId\}&paste=1`/);
 assert.match(links, /label: "Mortality"/);
+assert.match(links, /label: "Weight Projection"/);
 assert.doesNotMatch(links, /label: "Feed"/);
+assert.doesNotMatch(links, /label: "Litter"/);
+assert.doesNotMatch(links, /\/litter/);
 assert.doesNotMatch(links, /#issues/);
 assert.doesNotMatch(links, /#litter/);
 assert.doesNotMatch(links, /#feed/);
@@ -320,10 +330,13 @@ assert.doesNotMatch(farm, /FarmFeedSection/);
 
 const expoFarm = read("mobile/app/(tabs)/farms/[id]/index.tsx");
 assert.match(expoFarm, /pathname: "\/\(tabs\)\/farms\/\[id\]\/issues"/);
-assert.match(expoFarm, /pathname: "\/\(tabs\)\/farms\/\[id\]\/litter"/);
+assert.match(expoFarm, /pathname: "\/\(tabs\)\/farms\/\[id\]\/weight-projection"/);
 assert.match(expoFarm, /pathname: "\/\(tabs\)\/mortality"/);
 assert.match(expoFarm, /label: "Mortality"/);
+assert.match(expoFarm, /label: "Weight Projection"/);
 assert.doesNotMatch(expoFarm, /label: "Feed"/);
+assert.doesNotMatch(expoFarm, /label: "Litter"/);
+assert.doesNotMatch(expoFarm, /\/litter/);
 assert.doesNotMatch(expoFarm, /Recent Issues/);
 assert.doesNotMatch(expoFarm, /Litter Events/);
 assert.doesNotMatch(expoFarm, /Feed Deliveries/);
@@ -333,9 +346,9 @@ assert.match(expoIssues, /listFarmIssues/);
 assert.match(expoIssues, /SwipeCommitDeleteRow/);
 assert.match(expoIssues, /deleteIssue/);
 
-const expoLitter = read("mobile/app/(tabs)/farms/[id]/litter/index.tsx");
-assert.match(expoLitter, /listFarmLitterEvents/);
-assert.match(expoLitter, /deleteLitterEvent/);
+const expoWeight = read("mobile/app/(tabs)/farms/[id]/weight-projection.tsx");
+assert.match(expoWeight, /WeightProjectionTile/);
+assert.match(expoWeight, /getFarmDetail/);
 
 const expoFeed = read("mobile/app/(tabs)/farms/[id]/feed/index.tsx");
 assert.match(expoFeed, /listFarmFeedDeliveries/);
@@ -344,10 +357,6 @@ assert.match(expoFeed, /deleteFeedDelivery/);
 const issueForm = read("mobile/src/components/IssueFormScreen.tsx");
 assert.match(issueForm, /getFarmLogHouses/);
 assert.doesNotMatch(issueForm, /getFarmDetail/);
-
-const litterForm = read("mobile/src/components/LitterFormScreen.tsx");
-assert.match(litterForm, /getFarmLogHouses/);
-assert.doesNotMatch(litterForm, /getFarmDetail/);
 
 const feedForm = read("mobile/src/components/FeedFormScreen.tsx");
 assert.match(feedForm, /getFarmFeedContext/);

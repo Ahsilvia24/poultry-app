@@ -93,6 +93,14 @@ export function WeightProjectionManualTile({
     return () => setKeypadOpen(false, { guard: false });
   }, [setKeypadOpen]);
 
+  useEffect(() => {
+    if (farmId || farms.length !== 1) return;
+    const only = farms[0];
+    if (!only) return;
+    setFarmId(only.id);
+    setChc(chcFromRemaining(only.currentHeadCount));
+  }, [farmId, farms]);
+
   const projected = useMemo(() => {
     const totalFeedLbs = parseManualNumber(tf);
     const inventoryLbs = parseManualNumber(inv);
@@ -153,7 +161,7 @@ export function WeightProjectionManualTile({
 
   return (
     <div className="space-y-3">
-      {farms.length > 0 ? (
+      {farms.length > 1 ? (
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" data-wp-feed-farms>
           {farms.map((farm) => {
             const selected = farm.id === farmId;

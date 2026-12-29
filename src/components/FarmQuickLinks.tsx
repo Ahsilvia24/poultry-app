@@ -38,14 +38,14 @@ export function FarmQuickLinks({
   const visitsHref = `/farms/${farmId}/visits`;
   const generatorsHref = `/farms/${farmId}/generators`;
   const issuesHref = `/farms/${farmId}/issues`;
-  const litterHref = `/farms/${farmId}/litter`;
+  const weightHref = `/farms/${farmId}/weight-projection`;
   const mortalityHref = `/mortality?farmId=${farmId}&paste=1`;
   useEffect(() => {
     router.prefetch(serviceHref);
     router.prefetch(visitsHref);
     router.prefetch(generatorsHref);
     router.prefetch(issuesHref);
-    router.prefetch(litterHref);
+    router.prefetch(weightHref);
     router.prefetch(mortalityHref);
     router.prefetch(`/lfo?farmId=${farmId}`);
   }, [
@@ -55,7 +55,7 @@ export function FarmQuickLinks({
     visitsHref,
     generatorsHref,
     issuesHref,
-    litterHref,
+    weightHref,
     mortalityHref,
   ]);
 
@@ -68,7 +68,7 @@ export function FarmQuickLinks({
     { key: "generators", href: generatorsHref, label: "Generator" },
     { key: "visits", href: visitsHref, label: "Visits" },
     { key: "issues", href: issuesHref, label: "Issues" },
-    { key: "litter", href: litterHref, label: "Litter" },
+    { key: "weight", href: weightHref, label: "Weight Projection" },
     { key: "mortality", href: mortalityHref, label: "Mortality" },
     { key: "lfo", href: `/lfo?farmId=${farmId}`, label: "LFO" },
   ];

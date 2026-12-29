@@ -35,9 +35,12 @@ export type WeightFarmPayload = {
 export function ToolsWeightProjections({
   farms,
   initialFarmId,
+  lockFarm = false,
 }: {
   farms: WeightFarmPayload[];
   initialFarmId?: string | null;
+  /** Hide the farm picker when the page is already for one farm. */
+  lockFarm?: boolean;
 }) {
   const [farmId, setFarmId] = useState(() => {
     if (initialFarmId && farms.some((f) => f.id === initialFarmId)) return initialFarmId;
@@ -83,29 +86,31 @@ export function ToolsWeightProjections({
       <div>
         {farms.length > 0 ? (
           <>
-            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-              {farms.map((f) => {
-                const active = f.id === (farm?.id ?? farmId);
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => changeFarm(f.id)}
-                    className={cn(
-                      "shrink-0 rounded-[10px] px-3.5 py-2.5 text-[15px] font-bold",
-                      active
-                        ? "bg-emerald-800 text-white"
-                        : "bg-stone-200 text-stone-800",
-                    )}
-                  >
-                    {f.farmName}
-                  </button>
-                );
-              })}
-            </div>
+            {lockFarm ? null : (
+              <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                {farms.map((f) => {
+                  const active = f.id === (farm?.id ?? farmId);
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => changeFarm(f.id)}
+                      className={cn(
+                        "shrink-0 rounded-[10px] px-3.5 py-2.5 text-[15px] font-bold",
+                        active
+                          ? "bg-emerald-800 text-white"
+                          : "bg-stone-200 text-stone-800",
+                      )}
+                    >
+                      {f.farmName}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {houses.length > 0 ? (
-              <div className="-mx-1 mt-1.5 flex gap-2 overflow-x-auto px-1 pb-1">
+              <div className={cn("-mx-1 flex gap-2 overflow-x-auto px-1 pb-1", lockFarm ? "" : "mt-1.5")}>
                 {houses.map((h) => {
                   const active = h.id === (house?.id ?? "");
                   return (

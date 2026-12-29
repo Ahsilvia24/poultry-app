@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { getDefaultConsumptionRate, getDefaultEfc } from "../lib/appSettings";
 import { catchWeightBandFromLbs } from "../lib/weight/projections";
@@ -62,6 +62,14 @@ export function WeightProjectionManualTile({
   const [replaceOnType, setReplaceOnType] = useState(false);
   const [farmId, setFarmId] = useState("");
 
+  useEffect(() => {
+    if (farmId || farms.length !== 1) return;
+    const only = farms[0];
+    if (!only) return;
+    setFarmId(only.id);
+    setChc(chcFromRemaining(only.currentHeadCount));
+  }, [farmId, farms]);
+
   const values: Record<FieldKey, string> = { tf, inv, chc, cr, dtk, efc };
   const setters: Record<FieldKey, (next: string) => void> = {
     tf: setTf,
@@ -110,7 +118,7 @@ export function WeightProjectionManualTile({
 
   return (
     <View>
-      {farms.length > 0 ? (
+      {farms.length > 1 ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
