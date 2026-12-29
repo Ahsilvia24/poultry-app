@@ -220,9 +220,78 @@ House 5.    122`);
       [[1, 28, 9]],
     );
   });
+
+  it("reads a farm name above the date with H1: house lines", () => {
+    const parsed = parseMortalityPaste("Sugar loaf creek\n12/29/26 \nH1: 82\nH2: 77\nH5: 100");
+    assert.deepEqual(parsed.errors, []);
+    assert.equal(parsed.days.length, 1);
+    assert.equal(parsed.days[0]?.dateKey, "2026-12-29");
+    assert.equal(parsed.days[0]?.farms.length, 1);
+    assert.equal(parsed.days[0]?.farms[0]?.farmName, "Sugar loaf creek");
+    assert.deepEqual(
+      parsed.days[0]?.farms[0]?.houses.map((h) => [h.houseNumber, h.count, h.cullCount]),
+      [
+        [1, 82, null],
+        [2, 77, null],
+        [5, 100, null],
+      ],
+    );
+  });
+
+  it("reads the house label styles growers text", () => {
+    for (const line of ["H1: 82", "h1 82", "H 1 - 82", "H#1: 82", "Hse 1: 82", "House 1: 82", "House 1. 82", "1: 82"]) {
+      const parsed = parseMortalityPaste(`12/29/26\n${line}`);
+      assert.deepEqual(parsed.errors, [], line);
+      assert.deepEqual(
+        parsed.days[0]?.farms[0]?.houses.map((h) => [h.houseNumber, h.count]),
+        [[1, 82]],
+        line,
+      );
+    }
+  });
+
+  it("keeps a farm name above each date with that date", () => {
+    const repeated = parseMortalityPaste("Archey\n12/28/26\nH1: 5\nArchey\n12/29/26\nH1: 6");
+    const once = parseMortalityPaste("Archey\n12/28/26\nH1: 5\n12/29/26\nH1: 6");
+    for (const parsed of [repeated, once]) {
+      assert.deepEqual(parsed.errors, []);
+      assert.deepEqual(
+        parsed.days.map((d) => d.farms.map((f) => [f.farmName, f.houses[0]?.count])),
+        [[["Archey", 5]], [["Archey", 6]]],
+      );
+    }
+    const two = parseMortalityPaste("Archey\n12/28/26\nH1: 5\nOak Hollow\n12/29/26\nH1: 6");
+    assert.deepEqual(
+      two.days.map((d) => d.farms.map((f) => f.farmName)),
+      [["Archey"], ["Oak Hollow"]],
+    );
+  });
+
+  it("does not take a date without a year for a farm name", () => {
+    const parsed = parseMortalityPaste("12/29\nH1: 82");
+    assert.ok(parsed.errors.some((e) => /"12\/29" is not a date/.test(e)));
+  });
 });
 
 describe("buildMortalityPasteQc", () => {
+  it("still blocks a list for another farm when its name is above the date or undated", () => {
+    const input = {
+      selectedFarm: { ...farm(), id: "other", farmName: "Oak Hollow" },
+      farms: [
+        { id: "farm-archey", farmName: "Archey" },
+        { id: "other", farmName: "Oak Hollow" },
+      ],
+      asOfDateKey: "2026-12-29",
+      pasteDateKey: "2026-12-29",
+    };
+    for (const text of ["Archey\n12/29/26\nH1: 82", "Archey\nH1: 82"]) {
+      const qc = buildMortalityPasteQc({ ...input, parse: parseMortalityPaste(text) });
+      assert.equal(qc.canApply, false, text);
+      assert.equal(qc.matchedFarmId, "farm-archey", text);
+      assert.equal(qc.rows.length, 0, text);
+    }
+  });
+
   it("lines current and pasted counts up by date and house", () => {
     const parsed = parseMortalityPaste(SAMPLE);
     const qc = buildMortalityPasteQc({
