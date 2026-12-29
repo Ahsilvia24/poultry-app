@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Keyboard,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -23,6 +22,7 @@ import { colors } from "../theme";
 import { PrimaryButton } from "./ui";
 import { SettingsChipInput, SettingsRow } from "./SettingsLayout";
 import { DatePickerField } from "./DatePickerField";
+import { useKeyboardInset } from "../lib/useKeyboardInset";
 
 export type GeneratorLogDraftRow = {
   id: string;
@@ -80,6 +80,7 @@ export function GeneratorLogModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRefs = useRef<Array<TextInput | null>>([]);
+  const keyboardInset = useKeyboardInset();
 
   const editingId = editing?.log.id ?? null;
   const editingGen = editing?.onlyGen ?? null;
@@ -159,16 +160,12 @@ export function GeneratorLogModal({
   return (
     <>
       <Modal visible={visible} animationType="slide" transparent onRequestClose={close}>
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}
-        >
           <View
             style={{
               flex: 1,
               backgroundColor: "rgba(0,0,0,0.4)",
               justifyContent: "flex-end",
+              paddingBottom: keyboardInset,
             }}
           >
             <Pressable style={{ flex: 1 }} onPress={close} />
@@ -260,7 +257,6 @@ export function GeneratorLogModal({
               </ScrollView>
             </View>
           </View>
-        </KeyboardAvoidingView>
       </Modal>
     </>
   );
