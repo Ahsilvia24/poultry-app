@@ -47,7 +47,6 @@ export function MortalityPastePanel({
   onSwitchFarm?: (farmId: string) => void;
 }) {
   const [text, setText] = useState("");
-  const [reviewed, setReviewed] = useState(false);
   const [farmMaps, setFarmMaps] = useState<Record<string, string>>({});
   const [pasteDateText, setPasteDateText] = useState("");
   const pasteDateKey = parseMortalityPasteDate(pasteDateText);
@@ -88,7 +87,6 @@ export function MortalityPastePanel({
     const next = { ...farmMaps, [normalizeFarmName(pasteName)]: farmId };
     setFarmMaps(next);
     void AsyncStorage.setItem(ALIAS_KEY, JSON.stringify(next));
-    setReviewed(false);
   }
 
   async function pasteFromClipboard() {
@@ -96,7 +94,6 @@ export function MortalityPastePanel({
       const clip = await Clipboard.getStringAsync();
       if (clip.trim()) {
         setText(clip);
-        setReviewed(false);
       }
     } catch {
       // Keep the box for a manual paste if clipboard access is blocked.
@@ -110,7 +107,6 @@ export function MortalityPastePanel({
         value={text}
         onChangeText={(value) => {
           setText(value);
-          setReviewed(false);
         }}
         multiline
         textAlignVertical="top"
@@ -155,7 +151,6 @@ export function MortalityPastePanel({
                 value={pasteDateText}
                 onChangeText={(value) => {
                   setPasteDateText(value);
-                  setReviewed(false);
                 }}
                 placeholder="12/28/26"
                 placeholderTextColor={colors.muted}
@@ -310,20 +305,7 @@ export function MortalityPastePanel({
           })}
 
           <Pressable
-            onPress={() => setReviewed((value) => !value)}
-            style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}
-          >
-            <Text style={{ fontWeight: "800" }}>{reviewed ? "☑" : "☐"}</Text>
-            <Text style={{ flex: 1, color: colors.text }}>
-              I checked each date, house, current count, paste count, and culls.
-              {qc.overwriteCount > 0
-                ? ` ${qc.overwriteCount} day${qc.overwriteCount === 1 ? "" : "s"} will replace a saved count.`
-                : ""}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            disabled={!qc.canApply || !reviewed || applying}
+            disabled={!qc.canApply || applying}
             onPress={() => onApply(housesToSaveFromPaste(farm, qc))}
             style={{
               backgroundColor: colors.accentDark,
@@ -331,7 +313,7 @@ export function MortalityPastePanel({
               minHeight: 48,
               alignItems: "center",
               justifyContent: "center",
-              opacity: !qc.canApply || !reviewed || applying ? 0.45 : 1,
+              opacity: !qc.canApply || applying ? 0.45 : 1,
             }}
           >
             <Text style={{ color: "#fff", fontWeight: "800" }}>

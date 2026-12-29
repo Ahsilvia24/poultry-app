@@ -69,7 +69,6 @@ export function MortalityPastePanel({
   onSwitchFarm?: (farmId: string) => void;
 }) {
   const [text, setText] = useState("");
-  const [reviewed, setReviewed] = useState(false);
   const [farmMaps, setFarmMaps] = useState<Record<string, string>>({});
   const [pasteDateKey, setPasteDateKey] = useState("");
 
@@ -104,7 +103,6 @@ export function MortalityPastePanel({
     const next = { ...farmMaps, [normalizeFarmName(pasteName)]: farmId };
     setFarmMaps(next);
     writeAliases(next);
-    setReviewed(false);
   }
 
   async function pasteFromClipboard() {
@@ -112,7 +110,6 @@ export function MortalityPastePanel({
       const clip = await navigator.clipboard.readText();
       if (clip.trim()) {
         setText(clip);
-        setReviewed(false);
       }
     } catch {
       // Keep the box for a manual paste if clipboard access is blocked.
@@ -127,7 +124,6 @@ export function MortalityPastePanel({
         value={text}
         onChange={(e) => {
           setText(e.target.value);
-          setReviewed(false);
         }}
         aria-label="Paste daily mortality"
         className="min-h-40 font-mono text-sm"
@@ -145,7 +141,7 @@ export function MortalityPastePanel({
       {qc ? (
         <div className="space-y-3">
           {parse?.needsDate ? (
-            <label className="block space-y-1">
+            <label className="block min-w-0 max-w-full space-y-1">
               <span className="text-sm font-extrabold text-stone-900">Date for this list</span>
               <span className="block text-sm text-stone-600">
                 This paste has no date, so it will not be placed on a day until you pick one.
@@ -156,9 +152,9 @@ export function MortalityPastePanel({
                 value={pasteDateKey}
                 onChange={(e) => {
                   setPasteDateKey(e.target.value);
-                  setReviewed(false);
                 }}
                 aria-label="Date for undated mortality list"
+                className="block min-w-0 max-w-full appearance-none"
               />
             </label>
           ) : null}
@@ -297,24 +293,9 @@ export function MortalityPastePanel({
             </div>
           ) : null}
 
-          <label className="flex items-start gap-2 text-sm text-stone-800">
-            <input
-              type="checkbox"
-              className="mt-1"
-              checked={reviewed}
-              onChange={(e) => setReviewed(e.target.checked)}
-            />
-            <span>
-              I checked each date, house, current count, paste count, and culls.
-              {qc.overwriteCount > 0
-                ? ` ${qc.overwriteCount} day${qc.overwriteCount === 1 ? "" : "s"} will replace a saved count.`
-                : ""}
-            </span>
-          </label>
-
           <Button
             type="button"
-            disabled={!qc.canApply || !reviewed || applying}
+            disabled={!qc.canApply || applying}
             onClick={() => onApply(housesToSaveFromPaste(farm, qc))}
           >
             {applying
