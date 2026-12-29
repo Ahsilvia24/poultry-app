@@ -34,6 +34,7 @@ import { colors, styles } from "../../src/theme";
 import { weekJumpScrollDelta } from "../../src/lib/weekJumpScroll";
 import { CUSTOM_KEYPAD_HEIGHT } from "../../src/lib/scrollField";
 import {
+  BackHeader,
   Card,
   Chip,
   PageHeader,
@@ -482,6 +483,9 @@ export default function MortalityScreen() {
     [payload, farmId],
   );
 
+  /** Opened from a farm, so the page is that farm's only: back arrow, no farm picker. */
+  const farmLocked = Boolean(farmIdParam && payload?.farms.some((f) => f.id === farmIdParam));
+
   const houses = selectedFarm?.activeFlock?.houses ?? [];
   const selectedHouse = houses.find((h) => h.houseFlockId === houseFlockId) ?? null;
   const flockAgeDays = selectedHouse?.placementDate
@@ -896,6 +900,38 @@ export default function MortalityScreen() {
     }
   }
 
+  function backToFarm() {
+    if (!selectedFarm) return;
+    // Must land in SQLite before leaving — don't navigate on failure
+    if (selectedHouse && !flushSave(selectedHouse.houseFlockId)) return;
+    resetKeypad();
+    navigation.setOptions({ tabBarStyle: { display: "flex" } });
+    router.navigate({
+      pathname: "/(tabs)/farms/[id]",
+      params: { id: selectedFarm.id },
+    });
+  }
+
+  const pasteButton = selectedFarm?.activeFlock ? (
+    <Pressable
+      onPress={() => {
+        persistRowsForCurrentHouse();
+        resetKeypad();
+        setPasteOpen((open) => !open);
+      }}
+      style={{
+        backgroundColor: "#1c1917",
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+      }}
+    >
+      <Text style={{ color: "#fff", fontWeight: "800" }}>
+        {pasteOpen ? "Close paste" : "Paste mortality"}
+      </Text>
+    </Pressable>
+  ) : null;
+
   if (loading && !payload) {
     return (
       <View style={[styles.screen, { alignItems: "center", justifyContent: "center" }]}>
@@ -924,53 +960,60 @@ export default function MortalityScreen() {
           scrollEventThrottle={16}
         >
           <Pressable onPress={resetKeypad}>
-          <PageHeader
-            title="Mortality Entry"
-            actions={
-              selectedFarm?.activeFlock ? (
-                <Pressable
+          {farmLocked && selectedFarm ? (
+            <>
+              <BackHeader
+                backLabel="Farm"
+                title="Mortality Entry"
+                accessibilityLabel="Back to farm"
+                onBack={backToFarm}
+              />
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                  marginBottom: 12,
+                }}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={{ flex: 1, minWidth: 0, fontSize: 18, fontWeight: "700", color: colors.text }}
+                >
+                  {selectedFarm.farmName}
+                </Text>
+                {pasteButton}
+              </View>
+            </>
+          ) : (
+            <PageHeader title="Mortality Entry" actions={pasteButton} />
+          )}
+
+          {farmLocked ? null : (
+            <ChipScroller>
+              {payload?.farms.map((f) => (
+                <Chip
+                  key={f.id}
+                  label={f.farmName}
+                  active={farmId === f.id}
                   onPress={() => {
                     persistRowsForCurrentHouse();
+                    clearJumpTimer();
+                    jumpOnLoadRef.current = false;
+                    setFarmId(f.id);
+                    setHouseFlockId("");
+                    setPasteOpen(false);
+                    setFarmNavContext({ farmId: f.id, houseFlockId: null });
+                    setRows([]);
+                    setExpandedWeeks(new Set());
+                    setSaveStatus("idle");
                     resetKeypad();
-                    setPasteOpen((open) => !open);
                   }}
-                  style={{
-                    backgroundColor: "#1c1917",
-                    borderRadius: 10,
-                    paddingHorizontal: 12,
-                    paddingVertical: 10,
-                  }}
-                >
-                  <Text style={{ color: "#fff", fontWeight: "800" }}>
-                    {pasteOpen ? "Close paste" : "Paste mortality"}
-                  </Text>
-                </Pressable>
-              ) : null
-            }
-          />
-
-          <ChipScroller>
-            {payload?.farms.map((f) => (
-              <Chip
-                key={f.id}
-                label={f.farmName}
-                active={farmId === f.id}
-                onPress={() => {
-                  persistRowsForCurrentHouse();
-                  clearJumpTimer();
-                  jumpOnLoadRef.current = false;
-                  setFarmId(f.id);
-                  setHouseFlockId("");
-                  setPasteOpen(false);
-                  setFarmNavContext({ farmId: f.id, houseFlockId: null });
-                  setRows([]);
-                  setExpandedWeeks(new Set());
-                  setSaveStatus("idle");
-                  resetKeypad();
-                }}
-              />
-            ))}
-          </ChipScroller>
+                />
+              ))}
+            </ChipScroller>
+          )}
 
           {pasteOpen && selectedFarm?.activeFlock ? (
             <MortalityPastePanel
