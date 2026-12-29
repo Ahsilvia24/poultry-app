@@ -8,8 +8,10 @@ import { WeightProjectionManualTile } from "@/components/WeightProjectionManualT
 
 export function CustomWeightProjectionSection({
   farms = [],
+  onSaveProjection,
 }: {
   farms?: WeightFarmPayload[];
+  onSaveProjection?: (weightLbs: number) => void;
 } = {}) {
   const [copyText, setCopyText] = useState("");
 
@@ -26,7 +28,11 @@ export function CustomWeightProjectionSection({
       onCopy={onCopy}
       copyLabel="Copy weight projection - feed"
     >
-      <WeightProjectionManualTile farms={farms} onCopyTextChange={setCopyText} />
+      <WeightProjectionManualTile
+        farms={farms}
+        onCopyTextChange={setCopyText}
+        onSaveProjection={onSaveProjection}
+      />
     </ToolsSectionPanel>
   );
 }

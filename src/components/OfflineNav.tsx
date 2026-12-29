@@ -17,8 +17,7 @@ import { FarmFeedView } from "@/components/FarmFeedView";
 import { FarmGeneratorsView } from "@/components/FarmGeneratorsView";
 import { FarmIssueFormView } from "@/components/FarmIssueFormView";
 import { FarmIssuesView } from "@/components/FarmIssuesView";
-import { FarmLitterFormView } from "@/components/FarmLitterFormView";
-import { FarmLitterView } from "@/components/FarmLitterView";
+import { FarmWeightProjectionView } from "@/components/FarmWeightProjectionView";
 import { FarmVisitFormView } from "@/components/FarmVisitFormView";
 import { AllVisitsView } from "@/components/AllVisitsView";
 import { FarmVisitsView } from "@/components/FarmVisitsView";
@@ -48,7 +47,6 @@ import {
 import { selectFeed, selectFeedDelivery } from "@/lib/offline/selectFeed";
 import { selectGenerators } from "@/lib/offline/selectGenerators";
 import { selectIssue, selectIssues } from "@/lib/offline/selectIssues";
-import { selectLitter, selectLitterEvent } from "@/lib/offline/selectLitter";
 import { selectAllVisits, selectVisit, selectVisits } from "@/lib/offline/selectVisits";
 import type { PlacementForm, PrebroodForm, ServiceReportForm } from "@/lib/serviceForms/types";
 import { isAllVisitsReturn } from "@/lib/visits/returnTo";
@@ -359,45 +357,17 @@ export function OfflineRoutes({ children }: { children: ReactNode }) {
     return <FarmIssuesView model={model} />;
   }
 
-  const litterNew = /^\/farms\/([^/]+)\/litter\/new$/.exec(pathname);
-  if (litterNew && litterNew[1] !== "new") {
-    const farmId = phoneFarmId(litterNew[1]);
-    const model = selectLitter(snapshot, farmId);
-    if (!model) return <ReplicaFarmMissing farmId={farmId} />;
-    return <FarmLitterFormView farmId={model.farmId} houses={model.houses} />;
-  }
-
-  const litterEdit = /^\/farms\/([^/]+)\/litter\/([^/]+)$/.exec(pathname);
-  if (litterEdit && litterEdit[1] !== "new" && litterEdit[2] !== "new") {
-    const farmId = phoneFarmId(litterEdit[1]);
-    const model = selectLitter(snapshot, farmId);
-    if (!model) return <ReplicaFarmMissing farmId={farmId} />;
-    const event = selectLitterEvent(snapshot, farmId, resolveAlias(aliases, litterEdit[2]));
-    if (!event) {
-      return (
-        <div>
-          <ReplicaLink
-            href={`/farms/${model.farmId}/litter`}
-            className="inline-flex min-h-11 items-center gap-1 text-base font-semibold text-emerald-800"
-          >
-            <BackCaret />
-            Litter
-          </ReplicaLink>
-          <p className="mt-4 text-sm font-semibold text-stone-800">
-            This litter event is not on the phone yet.
-          </p>
-        </div>
-      );
-    }
-    return <FarmLitterFormView farmId={model.farmId} houses={model.houses} event={event} />;
-  }
-
-  const litterList = /^\/farms\/([^/]+)\/litter$/.exec(pathname);
-  if (litterList && litterList[1] !== "new") {
-    const farmId = phoneFarmId(litterList[1]);
-    const model = selectLitter(snapshot, farmId);
-    if (!model) return <ReplicaFarmMissing farmId={farmId} />;
-    return <FarmLitterView model={model} />;
+  const farmWeight = /^\/farms\/([^/]+)\/weight-projection$/.exec(pathname);
+  if (farmWeight && farmWeight[1] !== "new") {
+    const farmId = phoneFarmId(farmWeight[1]);
+    const detail = selectFarmDetail(snapshot, farmId);
+    if (!detail) return <ReplicaFarmMissing farmId={farmId} />;
+    const farm =
+      selectTools(snapshot, detail.farm.id).weightFarms.find((row) => row.id === detail.farm.id) ??
+      null;
+    return (
+      <FarmWeightProjectionView farmId={detail.farm.id} farmName={detail.farm.farmName} farm={farm} />
+    );
   }
 
   const feedNew = /^\/farms\/([^/]+)\/feed\/new$/.exec(pathname);

@@ -1,10 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { getDefaultConsumptionRate, getDefaultEfc } from "../lib/appSettings";
 import { catchWeightBandFromLbs } from "../lib/weight/projections";
 import { manualProjectedWeightLbs, parseManualNumber } from "../lib/weight/manualProjection";
+import {
+  readFeedProjectionDraft,
+  writeFeedProjectionDraft,
+} from "../lib/weight/feedProjectionDraft";
 import { colors } from "../theme";
-import { Chip } from "./ui";
+import { Chip, PrimaryButton } from "./ui";
 import {
   NumberKeypad,
   appendKeypadDigit,
@@ -49,8 +53,11 @@ function formatField(key: FieldKey, raw: string) {
 
 export function WeightProjectionManualTile({
   farms = [],
+  onSaveProjection,
 }: {
   farms?: Array<{ id: string; farmName: string; currentHeadCount: number | null }>;
+  /** Farm page only. Saves today’s catch-day weight. */
+  onSaveProjection?: (weightLbs: number) => void;
 } = {}) {
   const [tf, setTf] = useState("");
   const [inv, setInv] = useState("");
@@ -61,6 +68,53 @@ export function WeightProjectionManualTile({
   const [active, setActive] = useState<FieldKey | null>(null);
   const [replaceOnType, setReplaceOnType] = useState(false);
   const [farmId, setFarmId] = useState("");
+  const [draftReady, setDraftReady] = useState(false);
+  const loadedFarmId = useRef("");
+  const draftDirty = useRef(false);
+
+  useEffect(() => {
+    if (farmId || farms.length !== 1) return;
+    const only = farms[0];
+    if (!only) return;
+    setFarmId(only.id);
+  }, [farmId, farms]);
+
+  useEffect(() => {
+    if (!farmId || loadedFarmId.current === farmId) return;
+    let cancelled = false;
+    const farm = farms.find((row) => row.id === farmId);
+    void readFeedProjectionDraft(farmId).then((draft) => {
+      if (cancelled) return;
+      if (draft) {
+        setTf(draft.tf);
+        setInv(draft.inv);
+        setChc(draft.chc);
+        setCr(draft.cr);
+        setDtk(draft.dtk);
+        setEfc(draft.efc);
+      } else {
+        setTf("");
+        setInv("");
+        setDtk("");
+        setChc(chcFromRemaining(farm?.currentHeadCount));
+        setCr(String(getDefaultConsumptionRate()));
+        setEfc(String(getDefaultEfc()));
+      }
+      loadedFarmId.current = farmId;
+      draftDirty.current = false;
+      setDraftReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // Farm list identity changes on parent renders. Load once per farm.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [farmId]);
+
+  useEffect(() => {
+    if (!draftReady || !draftDirty.current || !farmId || loadedFarmId.current !== farmId) return;
+    void writeFeedProjectionDraft(farmId, { tf, inv, chc, cr, dtk, efc });
+  }, [draftReady, farmId, tf, inv, chc, cr, dtk, efc]);
 
   const values: Record<FieldKey, string> = { tf, inv, chc, cr, dtk, efc };
   const setters: Record<FieldKey, (next: string) => void> = {
@@ -100,17 +154,19 @@ export function WeightProjectionManualTile({
   }, [tf, inv, chc, cr, dtk, efc]);
 
   const band = projected != null ? catchWeightBandFromLbs(projected) : null;
+  const catchWeightLbs = band?.find((row) => row.key === "catch")?.weightLbs ?? null;
   const activeMeta = FIELDS.find((f) => f.key === active) ?? null;
 
   function selectFarm(nextFarmId: string) {
+    if (nextFarmId === farmId) return;
+    setDraftReady(false);
+    loadedFarmId.current = "";
     setFarmId(nextFarmId);
-    const farm = farms.find((f) => f.id === nextFarmId);
-    setChc(chcFromRemaining(farm?.currentHeadCount));
   }
 
   return (
     <View>
-      {farms.length > 0 ? (
+      {farms.length > 1 ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -198,6 +254,20 @@ export function WeightProjectionManualTile({
         </Text>
       )}
 
+      {onSaveProjection ? (
+        <PrimaryButton
+          label="Save"
+          onPress={() => {
+            if (catchWeightLbs == null || catchWeightLbs <= 0) return;
+            onSaveProjection(catchWeightLbs);
+          }}
+          style={{
+            marginTop: 12,
+            opacity: catchWeightLbs != null && catchWeightLbs > 0 ? 1 : 0.5,
+          }}
+        />
+      ) : null}
+
       {active && activeMeta ? (
         <View style={{ marginTop: 12 }}>
           <NumberKeypad
@@ -209,9 +279,11 @@ export function WeightProjectionManualTile({
                 activeMeta.decimal,
               );
               setReplaceOnType(false);
+              draftDirty.current = true;
               setters[active](next);
             }}
             onBackspace={() => {
+              draftDirty.current = true;
               setters[active](backspaceKeypadValue(values[active]));
               setReplaceOnType(false);
             }}

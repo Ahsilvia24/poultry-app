@@ -1073,11 +1073,11 @@ export default function FarmDetailScreen() {
                       }),
                   },
                   {
-                    key: "litter",
-                    label: "Litter",
+                    key: "weight",
+                    label: "Weight Projection",
                     onPress: () =>
                       router.push({
-                        pathname: "/(tabs)/farms/[id]/litter",
+                        pathname: "/(tabs)/farms/[id]/weight-projection",
                         params: { id: farm.id },
                       }),
                   },

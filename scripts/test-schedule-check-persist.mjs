@@ -27,7 +27,6 @@ for (const rel of [
   "src/components/AllVisitsView.tsx",
   "src/components/FarmFeedView.tsx",
   "src/components/FarmIssuesView.tsx",
-  "src/components/FarmLitterView.tsx",
   "src/components/FarmVisitsView.tsx",
 ]) {
   const source = read(rel);

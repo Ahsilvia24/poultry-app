@@ -5,11 +5,13 @@ import {
   WeightProjectionTile,
   type WeightProjectionGroup,
 } from "@/components/WeightProjectionTile";
+import { Button } from "@/components/ui";
 import {
   DEFAULT_GROWTH_RATE_LBS_PER_DAY,
   projectionGroupsAtRate,
   resolveGrowthRate,
 } from "@/lib/weight/projections";
+import { catchDayWeightLbs } from "@/lib/weight/savedWeightProjections";
 import { cn } from "@/lib/utils";
 
 export type WeightHousePayload = {
@@ -35,9 +37,15 @@ export type WeightFarmPayload = {
 export function ToolsWeightProjections({
   farms,
   initialFarmId,
+  lockFarm = false,
+  onSaveProjection,
 }: {
   farms: WeightFarmPayload[];
   initialFarmId?: string | null;
+  /** Hide the farm picker when the page is already for one farm. */
+  lockFarm?: boolean;
+  /** Farm page only. Saves today’s catch-day weight. */
+  onSaveProjection?: (input: { weightLbs: number; houseNumber: number | null }) => void;
 }) {
   const [farmId, setFarmId] = useState(() => {
     if (initialFarmId && farms.some((f) => f.id === initialFarmId)) return initialFarmId;
@@ -77,35 +85,38 @@ export function ToolsWeightProjections({
     () => projectionGroupsAtRate(house?.groups ?? [], growthRateLbsPerDay),
     [house?.groups, growthRateLbsPerDay],
   );
+  const catchWeightLbs = catchDayWeightLbs(groups[0]?.projections);
 
   return (
     <div className="space-y-2">
       <div>
         {farms.length > 0 ? (
           <>
-            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-              {farms.map((f) => {
-                const active = f.id === (farm?.id ?? farmId);
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => changeFarm(f.id)}
-                    className={cn(
-                      "shrink-0 rounded-[10px] px-3.5 py-2.5 text-[15px] font-bold",
-                      active
-                        ? "bg-emerald-800 text-white"
-                        : "bg-stone-200 text-stone-800",
-                    )}
-                  >
-                    {f.farmName}
-                  </button>
-                );
-              })}
-            </div>
+            {lockFarm ? null : (
+              <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                {farms.map((f) => {
+                  const active = f.id === (farm?.id ?? farmId);
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => changeFarm(f.id)}
+                      className={cn(
+                        "shrink-0 rounded-[10px] px-3.5 py-2.5 text-[15px] font-bold",
+                        active
+                          ? "bg-emerald-800 text-white"
+                          : "bg-stone-200 text-stone-800",
+                      )}
+                    >
+                      {f.farmName}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {houses.length > 0 ? (
-              <div className="-mx-1 mt-1.5 flex gap-2 overflow-x-auto px-1 pb-1">
+              <div className={cn("-mx-1 flex gap-2 overflow-x-auto px-1 pb-1", lockFarm ? "" : "mt-1.5")}>
                 {houses.map((h) => {
                   const active = h.id === (house?.id ?? "");
                   return (
@@ -146,6 +157,23 @@ export function ToolsWeightProjections({
           setEnteredRates((prev) => ({ ...prev, [farm.id]: rate }));
         }}
       />
+
+      {onSaveProjection ? (
+        <Button
+          type="button"
+          className="w-full"
+          disabled={catchWeightLbs == null}
+          onClick={() => {
+            if (catchWeightLbs == null) return;
+            onSaveProjection({
+              weightLbs: catchWeightLbs,
+              houseNumber: house?.houseNumber ?? null,
+            });
+          }}
+        >
+          Save
+        </Button>
+      ) : null}
     </div>
   );
 }
