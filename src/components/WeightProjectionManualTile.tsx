@@ -37,9 +37,9 @@ const FIELDS: Array<{
   { key: "tf", label: "Total Feed Delivered", unit: "lb", decimal: false, tripleZero: true },
   { key: "inv", label: "Inventory", unit: "lb", decimal: false, tripleZero: true },
   { key: "chc", label: "Current Head Count", unit: "", decimal: false, tripleZero: true },
-  { key: "cr", label: "Consumption Rate", unit: "lb/bird/day", decimal: true, tripleZero: false },
-  { key: "dtk", label: "Days to Kill", unit: "days", decimal: true, tripleZero: false },
   { key: "efc", label: "Expected Feed Conversion", unit: "", decimal: true, tripleZero: false },
+  { key: "cr", label: "Consumption Rate", unit: "", decimal: true, tripleZero: false },
+  { key: "dtk", label: "Days to Kill", unit: "days", decimal: true, tripleZero: false },
 ];
 
 function formatField(key: FieldKey, raw: string) {
