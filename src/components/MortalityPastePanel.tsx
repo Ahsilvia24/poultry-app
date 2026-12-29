@@ -121,16 +121,7 @@ export function MortalityPastePanel({
 
   return (
     <Card className="space-y-3">
-      <div>
-        <p className="text-base font-extrabold text-stone-900">Paste mortality</p>
-        <p className="mt-1 text-sm text-stone-600">
-          Paste the farm list for {farm.farmName}. Counts stay on their calendar day and house.
-          Culls go in Culls. The day's total goes in Mort. On a Dead/Cull list, Dead is that Mort
-          total. On a C/D list, the number after = is the Mort total. A list with no date waits
-          for you to pick the day. This review uses the farms already on this phone, including
-          with no service.
-        </p>
-      </div>
+      <p className="text-base font-extrabold text-stone-900">Paste mortality</p>
 
       <Textarea
         value={text}
@@ -138,7 +129,6 @@ export function MortalityPastePanel({
           setText(e.target.value);
           setReviewed(false);
         }}
-        placeholder={"12/25/26\n\nArchey\n1-926\n2-717\n\nMonday 12/28/2026\n1.  28  9"}
         aria-label="Paste daily mortality"
         className="min-h-40 font-mono text-sm"
       />
