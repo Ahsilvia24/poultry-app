@@ -8,6 +8,7 @@ import {
   manualFeedConsumedPerBird,
   manualProjectedWeightLbs,
   manualWeightToGainLbs,
+  parseManualNumber,
   resolveDefaultConsumptionRate,
   resolveDefaultEfc,
 } from "./manualProjection.ts";
@@ -58,6 +59,12 @@ describe("manualProjectedWeightLbs", () => {
     assert.equal(manualProjectedWeightLbs({ ...base, currentHeadCount: 0 }), null);
     assert.equal(manualProjectedWeightLbs({ ...base, expectedFeedConversion: 0 }), null);
     assert.equal(manualProjectedWeightLbs({ ...base, inventoryLbs: 60_000 }), null);
+  });
+
+  it("treats a blank field as missing", () => {
+    assert.equal(parseManualNumber(""), null);
+    assert.equal(parseManualNumber("  "), null);
+    assert.equal(parseManualNumber("0"), 0);
   });
 
   it("shows FCPB and weight still to gain", () => {

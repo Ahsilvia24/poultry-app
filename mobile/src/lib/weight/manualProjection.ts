@@ -21,7 +21,9 @@ export function resolveDefaultEfc(value?: number | null): number {
  *   projected = (FCPB + still) / EFC
  */
 export function parseManualNumber(value: string): number | null {
-  const n = Number(value.trim());
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  const n = Number(trimmed);
   if (!Number.isFinite(n)) return null;
   return n;
 }
