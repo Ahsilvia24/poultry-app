@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 
-type SearchParams = Promise<{ farmId?: string; houseFlockId?: string }>;
+type SearchParams = Promise<{ farmId?: string; houseFlockId?: string; paste?: string }>;
 
 export default async function MortalityPage({ searchParams }: { searchParams: SearchParams }) {
   const session = await auth();

@@ -72,6 +72,8 @@ assert.equal(qc.rows.find((row) => row.dateKey === "2026-12-26" && row.houseNumb
 const webForm = read("src/components/MortalityEntryForm.tsx");
 const mobileForm = read("mobile/app/(tabs)/mortality.tsx");
 assert.match(webForm, /Paste mortality/);
+assert.match(webForm, /PageHeader title="Mortality Entry" actions=\{pasteButton\}/);
+assert.match(read("src/components/OfflineNav.tsx"), /initialPasteOpen=\{params.get\("paste"\) === "1"\}/);
 assert.match(webForm, /saveMortalitySeries/);
 assert.doesNotMatch(
   webForm.slice(webForm.indexOf("function applyPastedMortality"), webForm.indexOf("function changeHouse")),

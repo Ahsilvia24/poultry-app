@@ -1082,12 +1082,12 @@ export default function FarmDetailScreen() {
                       }),
                   },
                   {
-                    key: "feed",
-                    label: "Feed",
+                    key: "mortality",
+                    label: "Mortality",
                     onPress: () =>
                       router.push({
-                        pathname: "/(tabs)/farms/[id]/feed",
-                        params: { id: farm.id },
+                        pathname: "/(tabs)/mortality",
+                        params: { farmId: farm.id, paste: "1" },
                       }),
                   },
                   {
