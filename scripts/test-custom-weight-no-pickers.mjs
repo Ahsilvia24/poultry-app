@@ -19,6 +19,8 @@ assert.match(web, /label: "Days to Kill"/);
 assert.match(web, /label: "Expected Feed Conversion"/);
 assert.match(web, /Feed Consumed Per Bird/);
 assert.match(web, /Weight to Gain/);
+assert.match(web, /formatTypedGroupedDigits/);
+assert.match(web, /editingField\(field\.key, raw\)/);
 assert.doesNotMatch(web, /label: "TFD"/);
 assert.doesNotMatch(web, />FCPB</);
 assert.match(web, /Clear/);
@@ -26,6 +28,8 @@ assert.match(web, /clearFeedProjectionDraft/);
 assert.match(expo, /label: "Total Feed Delivered"/);
 assert.match(expo, /Feed Consumed Per Bird/);
 assert.match(expo, /Weight to Gain/);
+assert.match(expo, /formatTypedGroupedDigits/);
+assert.match(expo, /editingField\(field\.key, raw\)/);
 assert.doesNotMatch(expo, /label: "TF"/);
 assert.doesNotMatch(expo, />FCPB</);
 assert.match(expo, /Clear/);
@@ -49,7 +53,8 @@ assert.doesNotMatch(expo, /House \{h\.houseNumber\}/);
 assert.match(view, /title="Weight Projection - Growth Rate"/);
 assert.match(view, /<CustomWeightProjectionSection farms=\{weightFarms\} \/>/);
 
-assert.match(section, /title="Weight Projection - Feed"/);
+assert.match(section, /title = "Weight Projection - Feed"/);
+assert.match(section, /title=\{title\}/);
 assert.doesNotMatch(section, /Custom Weight Projection/);
 
 assert.match(helper, /export function sumFarmRemainingHeadCount/);
@@ -69,5 +74,15 @@ assert.equal(
 assert.equal(sumFarmRemainingHeadCount([{ currentHeadCount: null }]), null);
 assert.equal(chcFromRemaining(18500.4), "18500");
 assert.equal(chcFromRemaining(null), "");
+
+const { formatTypedGroupedDigits } = await import(join(root, "src/lib/grouped-number.ts"));
+assert.equal(formatTypedGroupedDigits("200000"), "200,000");
+assert.equal(formatTypedGroupedDigits("20000"), "20,000");
+assert.equal(formatTypedGroupedDigits("000"), "000");
+assert.equal(formatTypedGroupedDigits("237600"), "237,600");
+assert.equal(formatTypedGroupedDigits(""), "");
+const mobileGrouped = await import(join(root, "mobile/src/lib/grouped-number.ts"));
+assert.equal(mobileGrouped.formatTypedGroupedDigits("200000"), "200,000");
+assert.equal(mobileGrouped.formatTypedGroupedDigits("000"), "000");
 
 console.log("custom-weight-no-pickers: ok");

@@ -63,7 +63,7 @@ export function FarmWeightProjectionView({
         <div className="space-y-3">
           <ToolsSectionPanel
             hashId="weight-projections"
-            title="Weight Projection - Growth Rate"
+            title="Growth Rate"
             showTop={false}
           >
             <ToolsWeightProjections
@@ -78,6 +78,7 @@ export function FarmWeightProjectionView({
 
           <CustomWeightProjectionSection
             farms={[farm]}
+            title="Feed Delivered"
             onSaveProjection={(weightLbs) => saveProjection({ weightLbs, method: "feed" })}
           />
 

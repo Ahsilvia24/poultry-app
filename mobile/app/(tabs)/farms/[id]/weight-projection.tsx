@@ -180,7 +180,7 @@ export default function FarmWeightProjectionScreen() {
           <>
             <Card style={{ marginBottom: 12 }}>
               <Text style={{ fontSize: 16, fontWeight: "800", color: colors.text, marginBottom: 10 }}>
-                Weight Projection - Growth Rate
+                Growth Rate
               </Text>
               {!useAgeOfBird ? (
                 <ScrollView
@@ -237,7 +237,7 @@ export default function FarmWeightProjectionScreen() {
 
             <Card style={{ marginTop: 12 }}>
               <Text style={{ fontSize: 16, fontWeight: "800", color: colors.text, marginBottom: 10 }}>
-                Weight Projection - Feed
+                Feed Delivered
               </Text>
               <WeightProjectionManualTile
                 farms={[
