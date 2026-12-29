@@ -58,6 +58,25 @@ select {
 }
 
 /*
+ * iOS Safari date fields keep a native minimum width and paint past the
+ * card's right edge. Drop the native appearance and let the field shrink.
+ */
+input[type="date"] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input[type="date"]::-webkit-date-and-time-value {
+  min-width: 0;
+  text-align: left;
+}
+
+/*
  * Tailwind stone-900 is oklch(), and placeholders are an oklab color-mix.
  * iOS Safari paints the letters and skips the caret. A hex caret-color is
  * not enough on a textarea: Comments stays cursorless until the text color

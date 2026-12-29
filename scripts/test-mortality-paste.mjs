@@ -82,6 +82,9 @@ assert.match(mobileForm, /saveHouseMortalitySeries/);
 assert.match(read("src/components/MortalityPastePanel.tsx"), /Farm match/);
 assert.match(read("mobile/src/components/MortalityPastePanel.tsx"), /Farm match/);
 assert.doesNotMatch(read("src/components/MortalityPastePanel.tsx"), /Paste the farm list/);
+assert.doesNotMatch(read("src/components/MortalityPastePanel.tsx"), /I checked each date/);
+assert.doesNotMatch(read("mobile/src/components/MortalityPastePanel.tsx"), /I checked each date/);
+assert.match(read("src/components/MortalityPastePanel.tsx"), /max-w-full/);
 assert.doesNotMatch(read("mobile/src/components/MortalityPastePanel.tsx"), /Paste the farm list/);
 assert.doesNotMatch(read("src/components/MortalityPastePanel.tsx"), /placeholder=/);
 assert.doesNotMatch(
