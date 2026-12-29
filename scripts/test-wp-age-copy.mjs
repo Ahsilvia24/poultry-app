@@ -50,7 +50,9 @@ assert.doesNotMatch(section, /encodeURIComponent/);
 assert.doesNotMatch(section, /navigator\.clipboard\.writeText/);
 assert.match(section, /copyLabel="Copy weight projection - feed"/);
 assert.match(section, /title="Weight Projection - Feed"/);
-assert.match(section, /<WeightProjectionManualTile farms=\{farms\} onCopyTextChange=\{setCopyText\} \/>/);
+assert.match(section, /<WeightProjectionManualTile/);
+assert.match(section, /onCopyTextChange=\{setCopyText\}/);
+assert.match(section, /onSaveProjection=\{onSaveProjection\}/);
 
 const copyHelper = read("src/lib/copyPlainText.ts");
 assert.match(copyHelper, /copyWithTextarea/);

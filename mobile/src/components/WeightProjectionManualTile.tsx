@@ -8,7 +8,7 @@ import {
   writeFeedProjectionDraft,
 } from "../lib/weight/feedProjectionDraft";
 import { colors } from "../theme";
-import { Chip } from "./ui";
+import { Chip, PrimaryButton } from "./ui";
 import {
   NumberKeypad,
   appendKeypadDigit,
@@ -53,8 +53,11 @@ function formatField(key: FieldKey, raw: string) {
 
 export function WeightProjectionManualTile({
   farms = [],
+  onSaveProjection,
 }: {
   farms?: Array<{ id: string; farmName: string; currentHeadCount: number | null }>;
+  /** Farm page only. Saves today’s catch-day weight. */
+  onSaveProjection?: (weightLbs: number) => void;
 } = {}) {
   const [tf, setTf] = useState("");
   const [inv, setInv] = useState("");
@@ -151,6 +154,7 @@ export function WeightProjectionManualTile({
   }, [tf, inv, chc, cr, dtk, efc]);
 
   const band = projected != null ? catchWeightBandFromLbs(projected) : null;
+  const catchWeightLbs = band?.find((row) => row.key === "catch")?.weightLbs ?? null;
   const activeMeta = FIELDS.find((f) => f.key === active) ?? null;
 
   function selectFarm(nextFarmId: string) {
@@ -249,6 +253,20 @@ export function WeightProjectionManualTile({
           Tap the numbers to calculate
         </Text>
       )}
+
+      {onSaveProjection ? (
+        <PrimaryButton
+          label="Save"
+          onPress={() => {
+            if (catchWeightLbs == null || catchWeightLbs <= 0) return;
+            onSaveProjection(catchWeightLbs);
+          }}
+          style={{
+            marginTop: 12,
+            opacity: catchWeightLbs != null && catchWeightLbs > 0 ? 1 : 0.5,
+          }}
+        />
+      ) : null}
 
       {active && activeMeta ? (
         <View style={{ marginTop: 12 }}>

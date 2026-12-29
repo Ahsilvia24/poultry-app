@@ -3,15 +3,35 @@ import { ScrollView, Text } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getFarmDetail, listFarms, updateFarmGrowthRate } from "../../../../src/repos/data";
+import { getAppTimeZone } from "../../../../src/lib/appSettings";
 import {
   catchWeightProjections,
   DEFAULT_GROWTH_RATE_LBS_PER_DAY,
   resolveGrowthRate,
+  weightBandAround,
+  weightFromAgeDays,
 } from "../../../../src/lib/weight/projections";
+import {
+  appendSavedWeightProjection,
+  catchDayWeightLbs,
+  deleteSavedWeightProjection,
+  readSavedWeightProjections,
+  type SavedWeightProjection,
+} from "../../../../src/lib/weight/savedWeightProjections";
 import { appScrollProps, colors, styles } from "../../../../src/theme";
-import { BackHeader, Card, Chip } from "../../../../src/components/ui";
+import { BackHeader, Card, Chip, PrimaryButton } from "../../../../src/components/ui";
+import { SavedWeightProjectionList } from "../../../../src/components/SavedWeightProjectionList";
 import { WeightProjectionManualTile } from "../../../../src/components/WeightProjectionManualTile";
 import { WeightProjectionTile } from "../../../../src/components/WeightProjectionTile";
+
+function farmTodayKey(timeZone: string) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
 
 function paramId(value: string | string[] | undefined) {
   if (Array.isArray(value)) return value[0] ?? "";
@@ -28,6 +48,8 @@ export default function FarmWeightProjectionScreen() {
   const [enteredRate, setEnteredRate] = useState<number | null>(null);
   const [detailVersion, setDetailVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<SavedWeightProjection[]>([]);
+  const timeZone = getAppTimeZone();
 
   const detail = useMemo(() => {
     if (!farmId) return null;
@@ -48,7 +70,9 @@ export default function FarmWeightProjectionScreen() {
   useFocusEffect(
     useCallback(() => {
       setDetailVersion((value) => value + 1);
-    }, []),
+      if (!farmId) return;
+      void readSavedWeightProjections(farmId).then(setSaved);
+    }, [farmId]),
   );
 
   const houses = detail?.houses ?? [];
@@ -95,6 +119,34 @@ export default function FarmWeightProjectionScreen() {
     (houses.length > 0
       ? houses.reduce((sum, house) => sum + (house.remainingBirdCount ?? 0), 0)
       : null);
+
+  const ageDays = Number(ageDaysText);
+  const ageValid = Number.isFinite(ageDays) && ageDays >= 0 && ageDaysText.trim() !== "";
+  const growthCatchWeightLbs = useAgeOfBird
+    ? ageValid
+      ? catchDayWeightLbs(
+          weightBandAround({
+            dateKey: "1970-01-01",
+            ageDays,
+            midWeightLbs: weightFromAgeDays(ageDays, growthRate),
+            midLabel: "Catch Day",
+          }),
+        )
+      : null
+    : catchDayWeightLbs(weightProjectionGroups[0]?.projections);
+
+  function saveProjection(input: {
+    weightLbs: number;
+    method: "growth" | "feed";
+    houseNumber?: number | null;
+  }) {
+    void appendSavedWeightProjection(farmId, {
+      savedOn: farmTodayKey(timeZone),
+      weightLbs: input.weightLbs,
+      method: input.method,
+      houseNumber: input.houseNumber ?? null,
+    }).then(setSaved);
+  }
 
   return (
     <SafeAreaView style={styles.screen} edges={["top"]}>
@@ -169,9 +221,21 @@ export default function FarmWeightProjectionScreen() {
                   }
                 }}
               />
+              <PrimaryButton
+                label="Save"
+                onPress={() => {
+                  if (growthCatchWeightLbs == null) return;
+                  saveProjection({
+                    weightLbs: growthCatchWeightLbs,
+                    method: "growth",
+                    houseNumber: useAgeOfBird ? null : (selectedHouse?.houseNumber ?? null),
+                  });
+                }}
+                style={{ marginTop: 4, opacity: growthCatchWeightLbs == null ? 0.5 : 1 }}
+              />
             </Card>
 
-            <Card>
+            <Card style={{ marginTop: 12 }}>
               <Text style={{ fontSize: 16, fontWeight: "800", color: colors.text, marginBottom: 10 }}>
                 Weight Projection - Feed
               </Text>
@@ -183,8 +247,17 @@ export default function FarmWeightProjectionScreen() {
                     currentHeadCount,
                   },
                 ]}
+                onSaveProjection={(weightLbs) => saveProjection({ weightLbs, method: "feed" })}
               />
             </Card>
+
+            <SavedWeightProjectionList
+              rows={saved}
+              timeZone={timeZone}
+              onDelete={(id) => {
+                void deleteSavedWeightProjection(farmId, id).then(setSaved);
+              }}
+            />
           </>
         )}
 

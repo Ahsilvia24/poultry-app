@@ -6,6 +6,7 @@ import { useKeypadNav } from "@/components/KeypadNavContext";
 import { catchWeightBandFromLbs } from "@/lib/weight/projections";
 import { useOffline } from "@/components/OfflineProvider";
 import type { WeightFarmPayload } from "@/components/ToolsWeightProjections";
+import { Button } from "@/components/ui";
 import { chcFromRemaining } from "@/lib/weight/farmHeadCount";
 import {
   readFeedProjectionDraft,
@@ -52,9 +53,12 @@ function formatField(key: FieldKey, raw: string) {
 export function WeightProjectionManualTile({
   farms = [],
   onCopyTextChange,
+  onSaveProjection,
 }: {
   farms?: Array<Pick<WeightFarmPayload, "id" | "farmName" | "currentHeadCount">>;
   onCopyTextChange?: (text: string) => void;
+  /** Farm page only. Saves today’s catch-day weight. */
+  onSaveProjection?: (weightLbs: number) => void;
 } = {}) {
   const { setKeypadOpen } = useKeypadNav();
   const { snapshot } = useOffline();
@@ -272,6 +276,20 @@ export function WeightProjectionManualTile({
       ) : (
         <p className="text-sm text-stone-500">Tap the numbers to calculate</p>
       )}
+
+      {onSaveProjection ? (
+        <Button
+          type="button"
+          className="w-full"
+          disabled={catchWeightLbs == null || catchWeightLbs <= 0}
+          onClick={() => {
+            if (catchWeightLbs == null || catchWeightLbs <= 0) return;
+            onSaveProjection(catchWeightLbs);
+          }}
+        >
+          Save
+        </Button>
+      ) : null}
 
       {active && activeMeta ? (
         <FixedPhoneKeypad onDismiss={() => setActive(null)}>

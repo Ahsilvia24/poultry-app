@@ -5,11 +5,13 @@ import {
   WeightProjectionTile,
   type WeightProjectionGroup,
 } from "@/components/WeightProjectionTile";
+import { Button } from "@/components/ui";
 import {
   DEFAULT_GROWTH_RATE_LBS_PER_DAY,
   projectionGroupsAtRate,
   resolveGrowthRate,
 } from "@/lib/weight/projections";
+import { catchDayWeightLbs } from "@/lib/weight/savedWeightProjections";
 import { cn } from "@/lib/utils";
 
 export type WeightHousePayload = {
@@ -36,11 +38,14 @@ export function ToolsWeightProjections({
   farms,
   initialFarmId,
   lockFarm = false,
+  onSaveProjection,
 }: {
   farms: WeightFarmPayload[];
   initialFarmId?: string | null;
   /** Hide the farm picker when the page is already for one farm. */
   lockFarm?: boolean;
+  /** Farm page only. Saves today’s catch-day weight. */
+  onSaveProjection?: (input: { weightLbs: number; houseNumber: number | null }) => void;
 }) {
   const [farmId, setFarmId] = useState(() => {
     if (initialFarmId && farms.some((f) => f.id === initialFarmId)) return initialFarmId;
@@ -80,6 +85,7 @@ export function ToolsWeightProjections({
     () => projectionGroupsAtRate(house?.groups ?? [], growthRateLbsPerDay),
     [house?.groups, growthRateLbsPerDay],
   );
+  const catchWeightLbs = catchDayWeightLbs(groups[0]?.projections);
 
   return (
     <div className="space-y-2">
@@ -151,6 +157,23 @@ export function ToolsWeightProjections({
           setEnteredRates((prev) => ({ ...prev, [farm.id]: rate }));
         }}
       />
+
+      {onSaveProjection ? (
+        <Button
+          type="button"
+          className="w-full"
+          disabled={catchWeightLbs == null}
+          onClick={() => {
+            if (catchWeightLbs == null) return;
+            onSaveProjection({
+              weightLbs: catchWeightLbs,
+              houseNumber: house?.houseNumber ?? null,
+            });
+          }}
+        >
+          Save
+        </Button>
+      ) : null}
     </div>
   );
 }
