@@ -1,3 +1,10 @@
+/** Insert thousands commas while typing, and keep every digit: 200000 → "200,000". */
+export function formatTypedGroupedDigits(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  if (!digits) return "";
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
 /** Format a typed numeric string with thousands separators: 23000 → "23,000". */
 export function formatGroupedInput(raw: string, decimal = false): string {
   if (!raw) return "";

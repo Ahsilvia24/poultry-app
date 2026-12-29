@@ -13,6 +13,7 @@ import {
   readFeedProjectionDraft,
   writeFeedProjectionDraft,
 } from "../lib/weight/feedProjectionDraft";
+import { formatTypedGroupedDigits } from "../lib/grouped-number";
 import { colors } from "../theme";
 import { Chip, PrimaryButton } from "./ui";
 import {
@@ -48,13 +49,17 @@ function formatField(key: FieldKey, raw: string) {
   const n = Number(raw);
   if (!Number.isFinite(n)) return raw;
   if (key === "cr" || key === "efc") return n.toFixed(3);
-  if (key === "tf" || key === "inv" || key === "chc") {
-    return Math.round(n).toLocaleString();
-  }
+  if (key === "tf" || key === "inv" || key === "chc") return formatTypedGroupedDigits(raw);
   if (key === "dtk") {
     return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
   }
   return n.toLocaleString(undefined, { maximumFractionDigits: 1 });
+}
+
+function editingField(key: FieldKey, raw: string) {
+  if (raw === "") return " ";
+  if (key === "tf" || key === "inv" || key === "chc") return formatTypedGroupedDigits(raw);
+  return raw;
 }
 
 export function WeightProjectionManualTile({
@@ -261,7 +266,7 @@ export function WeightProjectionManualTile({
                   textDecorationLine: "underline",
                 }}
               >
-                {selected ? raw || " " : formatField(field.key, raw)}
+                {selected ? editingField(field.key, raw) : formatField(field.key, raw)}
                 {!selected && raw.trim() !== "" && field.unit ? (
                   <Text style={{ fontSize: 12, fontWeight: "600", color: colors.muted }}>
                     {" "}

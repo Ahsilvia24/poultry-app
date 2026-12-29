@@ -22,6 +22,7 @@ import {
   resolveDefaultConsumptionRate,
   resolveDefaultEfc,
 } from "@/lib/weight/manualProjection";
+import { formatTypedGroupedDigits } from "@/lib/grouped-number";
 import { cn } from "@/lib/utils";
 
 type FieldKey = "tf" | "inv" | "chc" | "cr" | "dtk" | "efc";
@@ -46,11 +47,17 @@ function formatField(key: FieldKey, raw: string) {
   const n = Number(raw);
   if (!Number.isFinite(n)) return raw;
   if (key === "cr" || key === "efc") return n.toFixed(3);
-  if (key === "chc") return Math.round(n).toLocaleString();
+  if (key === "tf" || key === "inv" || key === "chc") return formatTypedGroupedDigits(raw);
   if (key === "dtk") {
     return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
   }
   return n.toLocaleString(undefined, { maximumFractionDigits: 1 });
+}
+
+function editingField(key: FieldKey, raw: string) {
+  if (raw === "") return " ";
+  if (key === "tf" || key === "inv" || key === "chc") return formatTypedGroupedDigits(raw);
+  return raw;
 }
 
 export function WeightProjectionManualTile({
@@ -296,7 +303,7 @@ export function WeightProjectionManualTile({
                   selected ? "text-emerald-800 decoration-emerald-700" : "text-stone-900",
                 )}
               >
-                {selected ? raw || " " : formatField(field.key, raw)}
+                {selected ? editingField(field.key, raw) : formatField(field.key, raw)}
                 {!selected && raw.trim() !== "" && field.unit ? (
                   <span className="ml-1 text-sm font-medium text-stone-400 no-underline">
                     {field.unit}
