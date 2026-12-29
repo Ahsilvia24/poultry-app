@@ -21,7 +21,9 @@ export function resolveDefaultEfc(value?: number | null): number {
  *   projected = (FCPB + still) / EFC
  */
 export function parseManualNumber(value: string): number | null {
-  const n = Number(value.trim());
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  const n = Number(trimmed);
   if (!Number.isFinite(n)) return null;
   return n;
 }
@@ -59,4 +61,44 @@ export function manualProjectedWeightLbs(input: {
   const fcpb = (totalFeedLbs - inventoryLbs) / currentHeadCount;
   if (fcpb < 0) return null;
   return (fcpb + still) / expectedFeedConversion;
+}
+
+/** Feed consumed per bird: (TF − INV) / CHC. */
+export function manualFeedConsumedPerBird(input: {
+  totalFeedLbs: number;
+  inventoryLbs: number;
+  currentHeadCount: number;
+}): number | null {
+  const { totalFeedLbs, inventoryLbs, currentHeadCount } = input;
+  if (
+    !Number.isFinite(totalFeedLbs) ||
+    !Number.isFinite(inventoryLbs) ||
+    !Number.isFinite(currentHeadCount)
+  ) {
+    return null;
+  }
+  if (currentHeadCount <= 0 || totalFeedLbs < 0 || inventoryLbs < 0) return null;
+  const fcpb = (totalFeedLbs - inventoryLbs) / currentHeadCount;
+  if (fcpb < 0) return null;
+  return fcpb;
+}
+
+/** Pounds still to gain before catch: (CR × DTK) / EFC. */
+export function manualWeightToGainLbs(input: {
+  consumptionRateLbsPerBirdDay: number;
+  daysToKill: number;
+  expectedFeedConversion: number;
+}): number | null {
+  const { consumptionRateLbsPerBirdDay, daysToKill, expectedFeedConversion } = input;
+  if (
+    !Number.isFinite(consumptionRateLbsPerBirdDay) ||
+    !Number.isFinite(daysToKill) ||
+    !Number.isFinite(expectedFeedConversion)
+  ) {
+    return null;
+  }
+  if (consumptionRateLbsPerBirdDay < 0 || daysToKill < 0 || expectedFeedConversion <= 0) {
+    return null;
+  }
+  return (consumptionRateLbsPerBirdDay * daysToKill) / expectedFeedConversion;
 }

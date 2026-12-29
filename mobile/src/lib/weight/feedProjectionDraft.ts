@@ -54,3 +54,12 @@ export async function writeFeedProjectionDraft(farmId: string, draft: FeedProjec
     // Keep the on-screen values for this visit if storage is unavailable.
   }
 }
+
+export async function clearFeedProjectionDraft(farmId: string) {
+  if (!farmId) return;
+  try {
+    await AsyncStorage.removeItem(feedProjectionDraftKey(farmId));
+  } catch {
+    // The on-screen clear still applies for this visit.
+  }
+}

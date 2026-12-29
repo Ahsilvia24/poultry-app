@@ -2,8 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { getDefaultConsumptionRate, getDefaultEfc } from "../lib/appSettings";
 import { catchWeightBandFromLbs } from "../lib/weight/projections";
-import { manualProjectedWeightLbs, parseManualNumber } from "../lib/weight/manualProjection";
 import {
+  manualFeedConsumedPerBird,
+  manualProjectedWeightLbs,
+  manualWeightToGainLbs,
+  parseManualNumber,
+} from "../lib/weight/manualProjection";
+import {
+  clearFeedProjectionDraft,
   readFeedProjectionDraft,
   writeFeedProjectionDraft,
 } from "../lib/weight/feedProjectionDraft";
@@ -155,6 +161,30 @@ export function WeightProjectionManualTile({
 
   const band = projected != null ? catchWeightBandFromLbs(projected) : null;
   const catchWeightLbs = band?.find((row) => row.key === "catch")?.weightLbs ?? null;
+  const fcpb = (() => {
+    const totalFeedLbs = parseManualNumber(tf);
+    const inventoryLbs = parseManualNumber(inv);
+    const currentHeadCount = parseManualNumber(chc);
+    if (totalFeedLbs == null || inventoryLbs == null || currentHeadCount == null) return null;
+    return manualFeedConsumedPerBird({ totalFeedLbs, inventoryLbs, currentHeadCount });
+  })();
+  const weightToGainLbs = (() => {
+    const consumptionRateLbsPerBirdDay = parseManualNumber(cr);
+    const daysToKillValue = parseManualNumber(dtk);
+    const expectedFeedConversion = parseManualNumber(efc);
+    if (
+      consumptionRateLbsPerBirdDay == null ||
+      daysToKillValue == null ||
+      expectedFeedConversion == null
+    ) {
+      return null;
+    }
+    return manualWeightToGainLbs({
+      consumptionRateLbsPerBirdDay,
+      daysToKill: daysToKillValue,
+      expectedFeedConversion,
+    });
+  })();
   const activeMeta = FIELDS.find((f) => f.key === active) ?? null;
 
   function selectFarm(nextFarmId: string) {
@@ -162,6 +192,23 @@ export function WeightProjectionManualTile({
     setDraftReady(false);
     loadedFarmId.current = "";
     setFarmId(nextFarmId);
+  }
+
+  function clearFeedFields() {
+    const farm = farms.find((row) => row.id === farmId) ?? farms[0];
+    setActive(null);
+    setTf("");
+    setInv("");
+    setDtk("");
+    setChc(chcFromRemaining(farm?.currentHeadCount));
+    setCr(String(getDefaultConsumptionRate()));
+    setEfc(String(getDefaultEfc()));
+    draftDirty.current = false;
+    if (farmId) void clearFeedProjectionDraft(farmId);
+  }
+
+  function formatCalc(value: number | null) {
+    return value == null ? "—" : value.toFixed(2);
   }
 
   return (
@@ -188,41 +235,84 @@ export function WeightProjectionManualTile({
         const raw = values[field.key];
         const selected = active === field.key;
         return (
-          <Pressable
-            key={field.key}
-            onPress={() => {
-              setActive(field.key);
-              setReplaceOnType(raw.trim() !== "");
-            }}
-            style={{
-              flexDirection: "row",
-              alignItems: "baseline",
-              justifyContent: "space-between",
-              paddingVertical: 8,
-              borderBottomWidth: 1,
-              borderBottomColor: "#f5f5f4",
-            }}
-          >
-            <Text style={{ fontSize: 13, fontWeight: "700", color: colors.muted }}>
-              {field.label}
-            </Text>
-            <Text
+          <View key={field.key}>
+            <Pressable
+              onPress={() => {
+                setActive(field.key);
+                setReplaceOnType(raw.trim() !== "");
+              }}
               style={{
-                fontSize: 16,
-                fontWeight: "800",
-                color: selected ? colors.accentDark : colors.text,
-                textDecorationLine: "underline",
+                flexDirection: "row",
+                alignItems: "baseline",
+                justifyContent: "space-between",
+                paddingVertical: 8,
+                borderBottomWidth: 1,
+                borderBottomColor: "#f5f5f4",
               }}
             >
-              {selected ? raw || " " : formatField(field.key, raw)}
-              {!selected && raw.trim() !== "" && field.unit ? (
-                <Text style={{ fontSize: 12, fontWeight: "600", color: colors.muted }}>
-                  {" "}
-                  {field.unit}
+              <Text style={{ fontSize: 13, fontWeight: "700", color: colors.muted }}>
+                {field.label}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 16,
+                  fontWeight: "800",
+                  color: selected ? colors.accentDark : colors.text,
+                  textDecorationLine: "underline",
+                }}
+              >
+                {selected ? raw || " " : formatField(field.key, raw)}
+                {!selected && raw.trim() !== "" && field.unit ? (
+                  <Text style={{ fontSize: 12, fontWeight: "600", color: colors.muted }}>
+                    {" "}
+                    {field.unit}
+                  </Text>
+                ) : null}
+              </Text>
+            </Pressable>
+            {field.key === "dtk" ? (
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "baseline",
+                  justifyContent: "space-between",
+                  paddingVertical: 8,
+                  borderBottomWidth: 1,
+                  borderBottomColor: "#f5f5f4",
+                }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: "700", color: colors.muted }}>
+                  Weight to Gain
                 </Text>
-              ) : null}
-            </Text>
-          </Pressable>
+                <Text style={{ fontSize: 16, fontWeight: "800", color: colors.text }}>
+                  {formatCalc(weightToGainLbs)}
+                  {weightToGainLbs != null ? (
+                    <Text style={{ fontSize: 12, fontWeight: "600", color: colors.muted }}> lb</Text>
+                  ) : null}
+                </Text>
+              </View>
+            ) : null}
+            {field.key === "efc" ? (
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "baseline",
+                  justifyContent: "space-between",
+                  paddingVertical: 8,
+                  borderBottomWidth: 1,
+                  borderBottomColor: "#f5f5f4",
+                }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: "700", color: colors.muted }}>FCPB</Text>
+                <Text style={{ fontSize: 16, fontWeight: "800", color: colors.text }}>
+                  {formatCalc(fcpb)}
+                  {fcpb != null ? (
+                    <Text style={{ fontSize: 12, fontWeight: "600", color: colors.muted }}> lb</Text>
+                  ) : null}
+                </Text>
+              </View>
+            ) : null}
+          </View>
         );
       })}
 
@@ -255,17 +345,20 @@ export function WeightProjectionManualTile({
       )}
 
       {onSaveProjection ? (
-        <PrimaryButton
-          label="Save"
-          onPress={() => {
-            if (catchWeightLbs == null || catchWeightLbs <= 0) return;
-            onSaveProjection(catchWeightLbs);
-          }}
-          style={{
-            marginTop: 12,
-            opacity: catchWeightLbs != null && catchWeightLbs > 0 ? 1 : 0.5,
-          }}
-        />
+        <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
+          <PrimaryButton label="Clear" secondary onPress={clearFeedFields} style={{ flex: 1 }} />
+          <PrimaryButton
+            label="Save"
+            onPress={() => {
+              if (catchWeightLbs == null || catchWeightLbs <= 0) return;
+              onSaveProjection(catchWeightLbs);
+            }}
+            style={{
+              flex: 1,
+              opacity: catchWeightLbs != null && catchWeightLbs > 0 ? 1 : 0.5,
+            }}
+          />
+        </View>
       ) : null}
 
       {active && activeMeta ? (

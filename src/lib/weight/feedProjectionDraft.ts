@@ -52,3 +52,12 @@ export function writeFeedProjectionDraft(farmId: string, draft: FeedProjectionDr
     // Private mode can block storage. The on-screen values still stay for this visit.
   }
 }
+
+export function clearFeedProjectionDraft(farmId: string) {
+  if (!farmId || typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(feedProjectionDraftKey(farmId));
+  } catch {
+    // The on-screen clear still applies for this visit.
+  }
+}
