@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -36,6 +36,7 @@ import {
 } from "../../../../../src/lib/serviceForms/format";
 import {
   applyLiveHouseMetrics,
+  house1CfmPerFt2,
   minVentForWeek,
   prefillHouseRows,
 } from "../../../../../src/lib/serviceForms/prefill";
@@ -102,6 +103,17 @@ export default function PlacementChecklistScreen() {
     }
     return blank;
   });
+  const cfmPrefillDone = useRef(false);
+  useEffect(() => {
+    if (!detail || cfmPrefillDone.current) return;
+    cfmPrefillDone.current = true;
+    const { minVent } = house1CfmPerFt2(detail);
+    setForm((prev) => ({
+      ...prev,
+      cfmPerFt2MinVent: prev.cfmPerFt2MinVent.trim() ? prev.cfmPerFt2MinVent : minVent,
+    }));
+  }, [detail]);
+
   const [optionPicker, setOptionPicker] = useState<"date" | "week" | null>(null);
   const scrollRef = useRef<ScrollViewType>(null);
   const keyboardInset = useKeyboardInset();

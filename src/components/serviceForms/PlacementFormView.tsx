@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BackHeader, Button, Card } from "@/components/ui";
 import {
   ChipRow,
@@ -25,7 +25,13 @@ import {
   ventDoorTypesFromPayload,
 } from "@/lib/serviceForms/format";
 import type { ServiceFarmContext } from "@/lib/serviceForms/farmContext";
-import { applyLiveHouseMetrics, formForComplete, minVentForWeek, prefillHouseRows } from "@/lib/serviceForms/prefill";
+import {
+  applyLiveHouseMetrics,
+  formForComplete,
+  house1CfmPerFt2,
+  minVentForWeek,
+  prefillHouseRows,
+} from "@/lib/serviceForms/prefill";
 import type { StoredServiceForm } from "@/lib/serviceForms/stored";
 import type { PlacementForm } from "@/lib/serviceForms/types";
 
@@ -71,6 +77,17 @@ export function PlacementFormView({
     blank.minVentRecommendedOff = minVent?.off ?? "";
     return blank;
   });
+
+  const cfmPrefillDone = useRef(false);
+  useEffect(() => {
+    if (cfmPrefillDone.current) return;
+    cfmPrefillDone.current = true;
+    const { minVent } = house1CfmPerFt2(detail);
+    setForm((prev) => ({
+      ...prev,
+      cfmPerFt2MinVent: prev.cfmPerFt2MinVent.trim() ? prev.cfmPerFt2MinVent : minVent,
+    }));
+  }, [detail]);
 
   const { complete, saving, editing, error } = useServiceFormSave(farmId, "placement", form, {
     serviceFormId: existing?.id ?? null,
