@@ -363,6 +363,7 @@ export async function flushFormWrite(
       return fromAction(await deleteAllServiceFormsAction(farmId), aliases);
     case "addScheduleVisit":
     case "deleteScheduleExtra":
+    case "setGeneratorServiceDate":
       return { ok: true, aliases };
     default:
       return { ok: false, error: "This farm work cannot upload from the phone." };

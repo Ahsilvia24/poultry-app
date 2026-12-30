@@ -23,10 +23,18 @@ import {
 import { BackHeader, Card } from "../../../../../src/components/ui";
 import { withSavedServiceTech } from "../../../../../src/lib/appSettings";
 import { withPrebroodLoggedHours } from "../../../../../src/lib/generator";
-import { getLatestGeneratorHours } from "../../../../../src/repos/data";
+import {
+  getFarmGeneratorServiceDate,
+  getLatestGeneratorHours,
+  setFarmGeneratorServiceDate,
+} from "../../../../../src/repos/data";
 import { checklistBottomPadding } from "../../../../../src/lib/serviceForms/commentsScroll";
 import { createPrebroodDraft, hydratePrebroodForm } from "../../../../../src/lib/serviceForms/defaults";
 import { formatServiceShortDate } from "../../../../../src/lib/serviceForms/format";
+import {
+  checklistGeneratorServiceDate,
+  withFarmGeneratorServiceDate,
+} from "../../../../../src/lib/serviceForms/generatorServiceDate";
 import { applyLiveHouseMetrics, prefillHouseRows } from "../../../../../src/lib/serviceForms/prefill";
 import type { PrebroodForm } from "../../../../../src/lib/serviceForms/types";
 import { useKeyboardInset } from "../../../../../src/lib/useKeyboardInset";
@@ -60,6 +68,13 @@ export default function PrebroodChecklistScreen() {
   });
 
   const [datePicker, setDatePicker] = useState<"form" | "generator" | null>(null);
+  const [farmServiceDate, setFarmServiceDate] = useState(() => {
+    try {
+      return getFarmGeneratorServiceDate(farmId);
+    } catch {
+      return "";
+    }
+  });
   const [form, setForm] = useState<PrebroodForm>(() => {
     if (existing?.payload && typeof existing.payload === "object") {
       return withSavedServiceTech(hydratePrebroodForm(existing.payload as PrebroodForm));
@@ -68,14 +83,18 @@ export default function PrebroodChecklistScreen() {
     if (draft?.kind === "prebrood") {
       const hydrated = withSavedServiceTech(hydratePrebroodForm(draft));
       if (!hydrated.farmNumber?.trim() && farmNumber) hydrated.farmNumber = farmNumber;
-      return detail ? applyLiveHouseMetrics(hydrated, detail) : hydrated;
+      const dated = withFarmGeneratorServiceDate(hydrated, farmServiceDate);
+      return detail ? applyLiveHouseMetrics(dated, detail) : dated;
     }
-    return createPrebroodDraft({
-      farmName,
-      farmNumber,
-      flockNumber: firstFlockNumber,
-      houses: detail ? prefillHouseRows(detail) : [],
-    });
+    return withFarmGeneratorServiceDate(
+      createPrebroodDraft({
+        farmName,
+        farmNumber,
+        flockNumber: firstFlockNumber,
+        houses: detail ? prefillHouseRows(detail) : [],
+      }),
+      farmServiceDate,
+    );
   });
   const scrollRef = useRef<ScrollViewType>(null);
   const keyboardInset = useKeyboardInset();
@@ -95,6 +114,29 @@ export default function PrebroodChecklistScreen() {
 
   function patch(p: Partial<PrebroodForm>) {
     setForm((prev) => pullLoggedHours({ ...prev, ...p }));
+  }
+
+  function rememberServiceDate(generatorServiceDate: string) {
+    try {
+      setFarmGeneratorServiceDate(farmId, generatorServiceDate);
+    } catch {
+      // The checklist still keeps the date.
+    }
+  }
+
+  function pickServiceDate(generatorServiceDate: string) {
+    patch({ generatorServiceDate });
+    setFarmServiceDate(generatorServiceDate);
+    // A completed checklist only counts once its changes are saved.
+    if (!editing) rememberServiceDate(generatorServiceDate);
+  }
+
+  function save() {
+    if (editing) {
+      const date = checklistGeneratorServiceDate(form);
+      if (date && date !== checklistGeneratorServiceDate(existing?.payload)) rememberServiceDate(date);
+    }
+    void complete({ form });
   }
 
   useFocusEffect(
@@ -305,18 +347,18 @@ export default function PrebroodChecklistScreen() {
               patch({
                 generatorServicedOk,
                 generatorServiceDate:
-                  generatorServicedOk === "yes" ? form.generatorServiceDate || form.date : "",
+                  generatorServicedOk === "yes" ? form.generatorServiceDate || farmServiceDate : "",
               })
             }
           />
           {form.generatorServicedOk === "yes" ? (
             <View style={{ marginBottom: 10 }}>
               <DatePickerField
-                label={`Service date (${formatServiceShortDate(form.generatorServiceDate || form.date) || "dd MMM yy"})`}
-                value={form.generatorServiceDate || form.date}
+                label={`Service date (${formatServiceShortDate(form.generatorServiceDate) || "dd MMM yy"})`}
+                value={form.generatorServiceDate}
                 expanded={datePicker === "generator"}
                 onOpen={() => setDatePicker("generator")}
-                onChange={(generatorServiceDate) => patch({ generatorServiceDate })}
+                onChange={pickServiceDate}
               />
             </View>
           ) : null}
@@ -345,9 +387,7 @@ export default function PrebroodChecklistScreen() {
         ) : null}
         <Pressable
           disabled={saving}
-          onPress={() => {
-            void complete({ form });
-          }}
+          onPress={save}
           style={{
             marginTop: 16,
             backgroundColor: colors.accentDark,

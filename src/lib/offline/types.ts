@@ -15,6 +15,8 @@ export type OfflineFarmRef = {
   numberOfGenerators: number | null;
   /** Daily gain for every house. Missing on older phone copies. */
   growthRateLbsPerDay?: number | null;
+  /** YYYY-MM-DD, kept from flock to flock. Missing on older phone copies. */
+  generatorServiceDate?: string | null;
   address: string | null;
   city: string | null;
   state: string | null;
@@ -249,6 +251,7 @@ export type OfflineFormWriteAction =
   | "reactivateFlock"
   | "updateFlockNumber"
   | "updateWeightProjection"
+  | "setGeneratorServiceDate"
   | "saveServiceDraft"
   | "completeServiceForm"
   | "deleteServiceDraft"

@@ -68,6 +68,11 @@ import { isHouseInPropagateRange } from "../lib/housePropagate";
 import { normalizeFlockNumber, planFlockNumberChange } from "../lib/houseFlockNumber";
 import { sortFarmsByOrder } from "../lib/farmOrder";
 import { VISIT_TYPE_LABELS } from "../lib/visits";
+import {
+  checklistGeneratorServiceDate,
+  farmGeneratorServiceDate,
+  isDateKey,
+} from "../lib/serviceForms/generatorServiceDate";
 import { normalizedLoggedTemp } from "../lib/serviceForms/liveHouseMetrics";
 import {
   excessGeneratorHourCells,
@@ -5512,6 +5517,24 @@ export function listServiceForms(farmId: string): StoredServiceForm[] {
   return rows.map(mapServiceFormRow);
 }
 
+/** YYYY-MM-DD kept on the farm from flock to flock, or "" when never picked. */
+export function getFarmGeneratorServiceDate(farmId: string): string {
+  const farm = getDb().getFirstSync<{ generator_service_date: string | null }>(
+    "SELECT generator_service_date FROM farms WHERE id = ?",
+    [farmId],
+  );
+  return farmGeneratorServiceDate({
+    saved: farm?.generator_service_date,
+    draft: getServiceFormDraft(farmId, "prebrood"),
+    prebroods: listServiceForms(farmId).filter((row) => row.formKind === "prebrood"),
+  });
+}
+
+export function setFarmGeneratorServiceDate(farmId: string, date: string) {
+  if (!isDateKey(date)) return;
+  getDb().runSync("UPDATE farms SET generator_service_date = ? WHERE id = ?", [date, farmId]);
+}
+
 export function deleteServiceForm(farmId: string, formId: string) {
   const db = getDb();
   const existing = db.getFirstSync<{ id: string; visit_id: string | null }>(
@@ -5752,6 +5775,17 @@ export function completeServiceForm(input: {
       new Date().toISOString(),
     ],
   );
+
+  if (input.formKind === "prebrood") {
+    // Keep a date that only lives on old checklists, so deleting them cannot lose it.
+    const date = checklistGeneratorServiceDate(input.payload);
+    if (date) {
+      db.runSync(
+        "UPDATE farms SET generator_service_date = ? WHERE id = ? AND generator_service_date IS NULL",
+        [date, input.farmId],
+      );
+    }
+  }
 
   deleteServiceFormDraft(input.farmId, input.formKind);
   return { id, visitId };
