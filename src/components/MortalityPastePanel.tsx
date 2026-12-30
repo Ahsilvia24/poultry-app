@@ -76,7 +76,7 @@ export function MortalityPastePanel({
     setFarmMaps(readAliases());
   }, []);
 
-  const parse = useMemo(() => (text.trim() ? parseMortalityPaste(text) : null), [text]);
+  const parse = useMemo(() => (text.trim() ? parseMortalityPaste(text, asOfDateKey) : null), [text, asOfDateKey]);
   const qc = useMemo(() => {
     if (!parse) return null;
     return buildMortalityPasteQc({
