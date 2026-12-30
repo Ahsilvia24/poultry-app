@@ -45,6 +45,28 @@ for (const parse of [parseMortalityPaste, mobile.parseMortalityPaste]) {
   assert.deepEqual(farmFirst.days[0].farms[0].houses.map((h) => h.count), [82, 77]);
 }
 
+for (const parse of [parseMortalityPaste, mobile.parseMortalityPaste]) {
+  for (const today of ["2026-12-30", "2027-01-02"]) {
+    const pairs = parse("Dec 30\n1-27,2-28,3-29,4-36", today);
+    assert.deepEqual(pairs.errors, []);
+    assert.deepEqual(pairs.days.map((day) => day.dateKey), ["2026-12-30"]);
+    assert.deepEqual(
+      pairs.days[0].farms[0].houses.map((h) => [h.houseNumber, h.count]),
+      [[1, 27], [2, 28], [3, 29], [4, 36]],
+    );
+  }
+}
+
+// The app keeps its own copy of the parser. Everything after the calendar helpers must match the website.
+const parserBody = (rel) => {
+  const source = read(rel);
+  return source.slice(source.indexOf("export type PastedHouseCount"));
+};
+assert.equal(parserBody("mobile/src/lib/mortalityPaste.ts"), parserBody("src/lib/mortality/paste.ts"));
+for (const panel of ["src/components/MortalityPastePanel.tsx", "mobile/src/components/MortalityPastePanel.tsx"]) {
+  assert.match(read(panel), /parseMortalityPaste\(text, asOfDateKey\)/);
+}
+
 const farms = [
   { id: "farm-archey", farmName: "Archey Farms", growerName: "Archey" },
   { id: "oak", farmName: "Oak Hollow" },

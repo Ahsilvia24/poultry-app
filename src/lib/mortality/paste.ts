@@ -1,4 +1,4 @@
-import { addCalendarDays, calendarDaysBetween } from "@/lib/app-calendar";
+import { addCalendarDays, appTodayKey, calendarDaysBetween } from "@/lib/app-calendar";
 
 export type PastedHouseCount = {
   houseNumber: number;
@@ -103,6 +103,14 @@ const DATE_ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** "House 1", "Hse 1", "H1", "H#1" */
 const HOUSE_PREFIX = /^(?:house|hse|hs|h)\s*#?\s*(?=\d)/i;
 const HOUSE_COUNT = /^(\d{1,2})\s*[-–—:]\s*([\d,]+)$/;
+/** "Dec 30", "Dec. 30th", "December 30, 2026" */
+const DATE_MONTH_NAME =
+  /^(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s*(\d{1,2})(?:st|nd|rd|th)?(?:(?:\s*,\s*|\s+)(\d{4})|\s*,\s*(\d{2}))?\s*[,:]?$/i;
+const MONTH_KEYS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const HOUSE_PAIR_START = /^(?:(?:house|hse|hs|h)\s*#?\s*)?\d{1,2}\s*[-–—:]\s*\d/i;
+/** A comma separates houses only when another "house-count" follows, so "1-1,158" stays one count. */
+const HOUSE_PAIR_COMMA = /\s*,\s*(?=(?:(?:house|hse|hs|h)\s*#?\s*)?\d{1,2}\s*[-–—:]\s*\d)/i;
+const GROUPED_COUNT = /^(?:\d+|\d{1,3}(?:,\d{3})+)$/;
 
 export function normalizeFarmName(name: string) {
   return name.trim().toLowerCase().replace(/\s+/g, " ");
@@ -291,12 +299,43 @@ export function parseMortalityPasteDate(raw: string): string | null {
     const key = `${iso[1]}-${iso[2]}-${iso[3]}`;
     return isRealDateKey(key) ? key : null;
   }
+  const named = parseMonthNameDate(text);
+  if (named) return named.year == null ? null : realDateKey(named.year, named.month, named.day);
   const mdy = text.match(DATE_MDY);
   if (!mdy) return null;
   const month = Number(mdy[1]);
   const day = Number(mdy[2]);
   const yearRaw = Number(mdy[3]);
   const year = mdy[3]!.length === 2 ? (yearRaw >= 70 ? 1900 + yearRaw : 2000 + yearRaw) : yearRaw;
+  return realDateKey(year, month, day);
+}
+
+function parseMonthNameDate(text: string): { year: number | null; month: number; day: number } | null {
+  const match = text.match(DATE_MONTH_NAME);
+  if (!match) return null;
+  return {
+    year: match[3] ? Number(match[3]) : match[4] ? 2000 + Number(match[4]) : null,
+    month: MONTH_KEYS.indexOf(match[1]!.slice(0, 3).toLowerCase()) + 1,
+    day: Number(match[2]),
+  };
+}
+
+/**
+ * "Dec 30" on its latest calendar day up to today. Losses are never reported ahead,
+ * so a December date pasted in January belongs to last year.
+ */
+function resolveYearlessPasteDate(raw: string, asOfDateKey: string): string | null {
+  const named = parseMonthNameDate(stripWeekdayPrefix(raw).text);
+  if (!named || named.year != null) return null;
+  const thisYear = Number(asOfDateKey.slice(0, 4));
+  for (const year of [thisYear, thisYear - 1]) {
+    const key = realDateKey(year, named.month, named.day);
+    if (key && key <= asOfDateKey) return key;
+  }
+  return null;
+}
+
+function realDateKey(year: number, month: number, day: number): string | null {
   const key = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   return isRealDateKey(key) ? key : null;
 }
@@ -399,6 +438,21 @@ function parseHouseLine(
   return null;
 }
 
+/** Split "1-27, 2-28, 3-29" into its houses. Null when the line is not a comma list. */
+function parseHouseList(line: string): Array<{ text: string; house: { houseNumber: number; count: number; cullCount: null } | null }> | null {
+  if (!HOUSE_PAIR_START.test(line)) return null;
+  const parts = line.replace(/[\s,.]+$/, "").split(HOUSE_PAIR_COMMA);
+  if (parts.length < 2) return null;
+  return parts.map((text) => {
+    const pair = text.replace(HOUSE_PREFIX, "").match(HOUSE_COUNT);
+    const count = pair && GROUPED_COUNT.test(pair[2]!) ? parseCount(pair[2]!) : null;
+    return {
+      text,
+      house: pair && count != null ? { houseNumber: Number(pair[1]), count, cullCount: null } : null,
+    };
+  });
+}
+
 function pushHouse(
   houses: PastedHouseCount[],
   parsed: { houseNumber: number; count: number; cullCount: number | null; checksumError?: string },
@@ -418,8 +472,11 @@ function pushHouse(
   });
 }
 
-/** Parse grower/office mortality text in the dated and house-list formats. */
-export function parseMortalityPaste(text: string): MortalityPasteParse {
+/**
+ * Parse grower/office mortality text in the dated and house-list formats.
+ * `asOfDateKey` is today on the farm calendar. It picks the year for a date like "Dec 30".
+ */
+export function parseMortalityPaste(text: string, asOfDateKey: string = appTodayKey()): MortalityPasteParse {
   const errors: string[] = [];
   const warnings: string[] = [];
   const days: PastedMortalityDay[] = [];
@@ -431,6 +488,17 @@ export function parseMortalityPaste(text: string): MortalityPasteParse {
   let sawHeader = false;
   /** Farm written above the date. Covers every later day that does not name a farm. */
   let leadingFarm: { name: string; line: number } | null = null;
+  let sawFullDate = false;
+
+  function housesForCurrentDay(lineNo: number) {
+    if (!day) return undatedHouses;
+    let farm = currentFarm(day);
+    if (!farm) {
+      farm = { farmName: leadingFarm?.name ?? "", houses: [], line: leadingFarm?.line ?? lineNo };
+      day.farms.push(farm);
+    }
+    return farm.houses;
+  }
 
   for (let i = 0; i < lines.length; i++) {
     const lineNo = i + 1;
@@ -447,7 +515,13 @@ export function parseMortalityPaste(text: string): MortalityPasteParse {
       continue;
     }
 
-    const dateKey = parseMortalityPasteDate(line);
+    const fullDateKey = parseMortalityPasteDate(line);
+    if (fullDateKey) sawFullDate = true;
+    // Next to a full date, text like "May 2" is a farm name.
+    const nextLine = lines.slice(i + 1).map(collapsePasteWhitespace).find(Boolean) ?? "";
+    const dateKey =
+      fullDateKey ??
+      (sawFullDate || parseMortalityPasteDate(nextLine) ? null : resolveYearlessPasteDate(line, asOfDateKey));
     if (dateKey) {
       const weekday = stripWeekdayPrefix(line).weekday;
       if (weekday != null && weekdayForDateKey(dateKey) !== weekday) {
@@ -466,6 +540,16 @@ export function parseMortalityPaste(text: string): MortalityPasteParse {
       continue;
     }
 
+    const list = parseHouseList(line);
+    if (list) {
+      const houses = housesForCurrentDay(lineNo);
+      for (const { text: part, house } of list) {
+        if (house) pushHouse(houses, house, lineNo, errors);
+        else errors.push(`Line ${lineNo}: "${part}" is not one house and its count.`);
+      }
+      continue;
+    }
+
     const slashLine =
       HOUSE_PREFIX.test(line) && /\d{1,2}\s*[-–—:]\s*[\d,]+\s*\/\s*[\d,]+/.test(line);
     const lineOrder = sawHeader ? order : slashLine ? "cull-dead" : "dead-cull";
@@ -478,16 +562,7 @@ export function parseMortalityPaste(text: string): MortalityPasteParse {
             : `Line ${lineNo}: no Dead/Cull header, so the first count is treated as Mort and the second as Cull.`,
         );
       }
-      if (!day) {
-        pushHouse(undatedHouses, house, lineNo, errors);
-        continue;
-      }
-      let farm = currentFarm(day);
-      if (!farm) {
-        farm = { farmName: leadingFarm?.name ?? "", houses: [], line: leadingFarm?.line ?? lineNo };
-        day.farms.push(farm);
-      }
-      pushHouse(farm.houses, house, lineNo, errors);
+      pushHouse(housesForCurrentDay(lineNo), house, lineNo, errors);
       continue;
     }
 

@@ -271,6 +271,123 @@ House 5.    122`);
     const parsed = parseMortalityPaste("12/29\nH1: 82");
     assert.ok(parsed.errors.some((e) => /"12\/29" is not a date/.test(e)));
   });
+
+  const pairs = (text: string, today = "2026-12-30") => {
+    const parsed = parseMortalityPaste(text, today);
+    assert.deepEqual(parsed.errors, [], text);
+    return parsed.days.map((d) => [
+      d.dateKey,
+      ...d.farms.map((f) => [f.farmName, ...f.houses.map((h) => `${h.houseNumber}=${h.count}`)]),
+    ]);
+  };
+
+  it("reads a month-name date over comma-separated house-loss pairs", () => {
+    const parsed = parseMortalityPaste("Dec 30\n1-27,2-28,3-29,4-36", "2026-12-30");
+    assert.deepEqual(parsed.errors, []);
+    assert.deepEqual(parsed.warnings, []);
+    assert.equal(parsed.needsDate, false);
+    assert.equal(parsed.days.length, 1);
+    assert.equal(parsed.days[0]?.dateKey, "2026-12-30");
+    assert.deepEqual(
+      parsed.days[0]?.farms.map((f) => [f.farmName, f.houses.map((h) => [h.houseNumber, h.count, h.cullCount])]),
+      [
+        [
+          "",
+          [
+            [1, 27, null],
+            [2, 28, null],
+            [3, 29, null],
+            [4, 36, null],
+          ],
+        ],
+      ],
+    );
+  });
+
+  it("allows spacing, dash and line-wrap variations in a pair list", () => {
+    const expected = [["2026-12-30", ["", "1=27", "2=28", "3=29", "4=36"]]];
+    for (const list of [
+      "1-27, 2-28, 3-29, 4-36",
+      "1 - 27 , 2 -28 ,3- 29,4 – 36",
+      "  1-27,2-28,3-29,4-36,  ",
+      "1-27,2-28,\n3-29,4-36",
+      "1-27,2-28,3-29,\n4-36",
+      "1:27, 2:28, 3:29, 4:36",
+      "H1-27, H2-28, House 3-29, h4: 36",
+      "1\u00a0-\u00a027,\u00a02-28,3-29,4-36.",
+    ]) {
+      assert.deepEqual(pairs(`Dec 30\n${list}`), expected, list);
+    }
+  });
+
+  it("reads the month-name date styles growers text", () => {
+    for (const date of [
+      "Dec 30",
+      "dec 30",
+      "DEC. 30",
+      "Dec30",
+      "Dec 30th",
+      "Dec 30:",
+      "December 30",
+      "Wednesday, Dec 30",
+      "Dec 30, 2026",
+      "December 30 2026",
+      "Dec 30, 26",
+    ]) {
+      assert.deepEqual(pairs(`${date}\n1-27,2-28`), [["2026-12-30", ["", "1=27", "2=28"]]], date);
+    }
+    assert.deepEqual(pairs("Sept 5\n1-2", "2026-09-06"), [["2026-09-05", ["", "1=2"]]]);
+  });
+
+  it("puts a date without a year on its latest day up to today", () => {
+    const dateKey = (date: string, today: string) => parseMortalityPaste(`${date}\n1-27,2-28`, today).days[0]?.dateKey;
+    assert.equal(dateKey("Dec 30", "2027-01-02"), "2026-12-30");
+    assert.equal(dateKey("Dec 31", "2027-01-01"), "2026-12-31");
+    assert.equal(dateKey("Jan 1", "2027-01-01"), "2027-01-01");
+    assert.equal(dateKey("Dec 31", "2026-12-30"), "2025-12-31");
+    assert.equal(dateKey("Feb 29", "2028-03-01"), "2028-02-29");
+    assert.equal(dateKey("Feb 30", "2028-03-01"), undefined);
+    assert.deepEqual(pairs("Dec 31\n1-27\nJan 1\n1-28", "2027-01-02"), [
+      ["2026-12-31", ["", "1=27"]],
+      ["2027-01-01", ["", "1=28"]],
+    ]);
+  });
+
+  it("checks the weekday against the year it picked", () => {
+    const parsed = parseMortalityPaste("Monday Dec 30\n1-27,2-28", "2026-12-30");
+    assert.ok(parsed.errors.some((e) => /weekday/.test(e)));
+  });
+
+  it("reads pair lists with farm names, several days and full dates", () => {
+    assert.deepEqual(pairs("Archey\nDec 29\n1-27,2-28\nDec 30\n1-5,2-6"), [
+      ["2026-12-29", ["Archey", "1=27", "2=28"]],
+      ["2026-12-30", ["Archey", "1=5", "2=6"]],
+    ]);
+    assert.deepEqual(pairs("Dec 30\nArchey\n1-27,2-28"), [["2026-12-30", ["Archey", "1=27", "2=28"]]]);
+    assert.deepEqual(pairs("12/30/26\n1-27,2-28"), [["2026-12-30", ["", "1=27", "2=28"]]]);
+    const undated = parseMortalityPaste("1-27,2-28");
+    assert.equal(undated.needsDate, true);
+    assert.deepEqual(undated.undatedHouses.map((h) => h.count), [27, 28]);
+  });
+
+  it("keeps a thousands comma inside one count", () => {
+    assert.deepEqual(pairs("12/30/26\n1-1,158"), [["2026-12-30", ["", "1=1158"]]]);
+    assert.deepEqual(pairs("Dec 30\n1-1,158,2-717, 3-2,004"), [
+      ["2026-12-30", ["", "1=1158", "2=717", "3=2004"]],
+    ]);
+  });
+
+  it("blocks a pair list with a broken or repeated house instead of guessing", () => {
+    for (const list of ["1-27,28,3-29", "1-27,2-,3-29", "1-27,2-28 3-29", "1-27,,3-29", "1-27,2-28.5", "1-27,1-28", "1-27,41-3"]) {
+      assert.ok(parseMortalityPaste(`Dec 30\n${list}`, "2026-12-30").errors.length > 0, list);
+    }
+  });
+
+  it("still reads a farm named like a month and day beside a full date", () => {
+    for (const text of ["May 2\n12/30/26\n1-27", "12/30/26\nMay 2\n1-27"]) {
+      assert.deepEqual(pairs(text), [["2026-12-30", ["May 2", "1=27"]]], text);
+    }
+  });
 });
 
 describe("buildMortalityPasteQc", () => {
@@ -311,6 +428,31 @@ describe("buildMortalityPasteQc", () => {
     assert.equal(h3d26?.currentCount, null);
     assert.equal(h3d26?.pastedCount, 506);
     assert.equal(h3d26?.status, "new");
+  });
+
+  it("applies a December pair list pasted in early January to last year", () => {
+    const selected = farm();
+    const qc = buildMortalityPasteQc({
+      parse: parseMortalityPaste("Dec 30\n1-27,2-28,3-29,4-36", "2027-01-02"),
+      selectedFarm: selected,
+      farms: [{ id: "farm-archey", farmName: "Archey" }],
+      asOfDateKey: "2027-01-02",
+    });
+    assert.equal(qc.canApply, true);
+    assert.deepEqual(qc.warnings, []);
+    assert.deepEqual(
+      housesToSaveFromPaste(selected, qc).map(({ house, entries }) => [
+        house.houseNumber,
+        entries[0]?.mortalityDate,
+        entries[0]?.dailyMortalityCount,
+      ]),
+      [
+        [1, "2026-12-30", 27],
+        [2, "2026-12-30", 28],
+        [3, "2026-12-30", 29],
+        [4, "2026-12-30", 36],
+      ],
+    );
   });
 
   it("refuses to apply a paste for a different farm", () => {
