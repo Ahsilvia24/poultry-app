@@ -85,6 +85,7 @@ export async function migrateDb() {
       number_of_houses INTEGER NOT NULL DEFAULT 0,
       number_of_generators INTEGER,
       growth_rate_lbs_per_day REAL,
+      generator_service_date TEXT,
       is_active INTEGER NOT NULL DEFAULT 1,
       deleted_at TEXT
     );
@@ -372,6 +373,9 @@ export async function migrateDb() {
   }
   if (!farmCols.some((c) => c.name === "growth_rate_lbs_per_day")) {
     await database.execAsync("ALTER TABLE farms ADD COLUMN growth_rate_lbs_per_day REAL");
+  }
+  if (!farmCols.some((c) => c.name === "generator_service_date")) {
+    await database.execAsync("ALTER TABLE farms ADD COLUMN generator_service_date TEXT");
   }
 
   // Existing installs may lack newer flock columns

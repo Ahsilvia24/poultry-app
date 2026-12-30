@@ -13,6 +13,7 @@ import type { OfflineSnapshot } from "@/lib/offline/types";
 import { pickPersonName } from "@/lib/person-name";
 import { mondayOfWeek } from "@/lib/reports/field-log";
 import type { ServiceFarmContext } from "@/lib/serviceForms/farmContext";
+import { farmGeneratorServiceDate } from "@/lib/serviceForms/generatorServiceDate";
 import { isServiceFormKind, type StoredServiceForm } from "@/lib/serviceForms/stored";
 import type { AnyServiceForm, ServiceFormKind } from "@/lib/serviceForms/types";
 import { isVisitPlaceFarm } from "@/lib/visits/visitPlace";
@@ -239,6 +240,13 @@ export function selectServiceFarmContext(
       houses: detailHouses,
     },
     generatorHours,
+    generatorServiceDate: farmGeneratorServiceDate({
+      saved: farm.generatorServiceDate,
+      draft: selectServiceFormDraft(snapshot, farmId, "prebrood"),
+      prebroods: (snapshot.serviceForms ?? []).filter(
+        (row) => row.farmId === farmId && row.formKind === "prebrood",
+      ),
+    }),
   };
 }
 

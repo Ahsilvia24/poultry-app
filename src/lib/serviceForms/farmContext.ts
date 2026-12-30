@@ -12,6 +12,7 @@ import {
 import { appToday, appTodayKey } from "@/lib/app-calendar";
 import { getUserTimeZone } from "@/lib/user-time-zone";
 import { dateKeyFromDb } from "@/lib/visits/schedule";
+import { farmGeneratorServiceDate } from "./generatorServiceDate";
 import type { FarmDetailLike } from "./prefill";
 import { isServiceFormKind, type StoredServiceForm } from "./stored";
 import type { ServiceFormKind } from "./types";
@@ -29,6 +30,8 @@ export type ServiceFarmContext = {
   serviceTech: string;
   detail: FarmDetailLike;
   generatorHours: GeneratorHours;
+  /** YYYY-MM-DD, or "" when this farm has never picked one. */
+  generatorServiceDate: string;
 };
 
 function mapStored(row: {
@@ -120,6 +123,11 @@ export async function loadServiceFarmContext(
     };
   });
 
+  const [draft, prebroods] = await Promise.all([
+    getServiceFormDraftPayload(farmId, "prebrood"),
+    listStoredServiceForms(farmId, userId),
+  ]);
+
   const flockNumber = activeFlocks.map((f) => f.flockNumber).filter(Boolean).join(" · ");
   const firstFlockNumber = activeFlock?.flockNumber ?? "";
 
@@ -136,6 +144,11 @@ export async function loadServiceFarmContext(
       houses,
     },
     generatorHours: lastLoggedGeneratorHours(farm.generatorLogs),
+    generatorServiceDate: farmGeneratorServiceDate({
+      saved: null,
+      draft,
+      prebroods: prebroods.filter((row) => row.formKind === "prebrood"),
+    }),
   };
 }
 

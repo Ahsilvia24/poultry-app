@@ -18,6 +18,10 @@ import {
   localRecordId,
   nextLocalHouseFlockId,
 } from "@/lib/offline/formPairs";
+import {
+  checklistGeneratorServiceDate,
+  isDateKey,
+} from "@/lib/serviceForms/generatorServiceDate";
 import { isServiceFormKind } from "@/lib/serviceForms/stored";
 import type { AnyServiceForm } from "@/lib/serviceForms/types";
 import type {
@@ -1351,6 +1355,16 @@ export function applyFormWrite(snapshot: OfflineSnapshot, write: OfflineFormWrit
         ),
       };
     }
+    case "setGeneratorServiceDate": {
+      const date = fields.generatorServiceDate;
+      if (!isDateKey(date)) return snapshot;
+      return {
+        ...snapshot,
+        farms: snapshot.farms.map((farm) =>
+          farm.id === write.farmId ? { ...farm, generatorServiceDate: date } : farm,
+        ),
+      };
+    }
     case "saveServiceDraft": {
       const farmId = write.farmId ?? "";
       const formKind = fields.formKind ?? "";
@@ -1414,8 +1428,18 @@ export function applyFormWrite(snapshot: OfflineSnapshot, write: OfflineFormWrit
       const nextForms = existing
         ? forms.map((row) => (row.id === formId ? stored : row))
         : [stored, ...forms];
+      // Keep a date that only lives on old checklists, so deleting them cannot lose it.
+      const keepServiceDate =
+        !existing && form.kind === "prebrood" ? checklistGeneratorServiceDate(form) : "";
       return {
         ...snapshot,
+        farms: keepServiceDate
+          ? snapshot.farms.map((farm) =>
+              farm.id === farmId && !farm.generatorServiceDate
+                ? { ...farm, generatorServiceDate: keepServiceDate }
+                : farm,
+            )
+          : snapshot.farms,
         visits,
         serviceForms: nextForms,
         serviceFormDrafts: (snapshot.serviceFormDrafts ?? []).filter(

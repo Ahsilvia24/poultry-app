@@ -20,11 +20,17 @@ import {
   withSavedServiceTech,
 } from "@/lib/serviceForms/defaults";
 import { formatServiceShortDate } from "@/lib/serviceForms/format";
+import {
+  checklistGeneratorServiceDate,
+  withFarmGeneratorServiceDate,
+} from "@/lib/serviceForms/generatorServiceDate";
 import type { ServiceFarmContext } from "@/lib/serviceForms/farmContext";
 import { applyLiveHouseMetrics, formForComplete, prefillHouseRows } from "@/lib/serviceForms/prefill";
 import type { StoredServiceForm } from "@/lib/serviceForms/stored";
 import type { PrebroodForm } from "@/lib/serviceForms/types";
 import { withPrebroodLoggedHours } from "@/lib/generator/format";
+import { formWrite } from "@/lib/offline/formPairs";
+import { useReplicaWrite } from "@/lib/offline/useReplicaWrite";
 
 export function PrebroodFormView({
   farmId,
@@ -40,6 +46,8 @@ export function PrebroodFormView({
   fresh: boolean;
 }) {
   const detail = useLiveServiceFarmDetail(farmId, context.detail);
+  const { queue } = useReplicaWrite();
+  const [farmServiceDate, setFarmServiceDate] = useState(context.generatorServiceDate);
 
   const [form, setForm] = useState<PrebroodForm>(() => {
     if (existing?.payload && typeof existing.payload === "object") {
@@ -51,15 +59,21 @@ export function PrebroodFormView({
     if (!fresh && draft?.kind === "prebrood") {
       const hydrated = withSavedServiceTech(hydratePrebroodForm(draft), context.serviceTech);
       if (!hydrated.farmNumber?.trim() && context.farmNumber) hydrated.farmNumber = context.farmNumber;
-      return applyLiveHouseMetrics(hydrated, detail);
+      return applyLiveHouseMetrics(
+        withFarmGeneratorServiceDate(hydrated, context.generatorServiceDate),
+        detail,
+      );
     }
-    return createPrebroodDraft({
-      farmName: context.farmName,
-      farmNumber: context.farmNumber,
-      flockNumber: context.firstFlockNumber,
-      serviceTech: context.serviceTech,
-      houses: prefillHouseRows(detail),
-    });
+    return withFarmGeneratorServiceDate(
+      createPrebroodDraft({
+        farmName: context.farmName,
+        farmNumber: context.farmNumber,
+        flockNumber: context.firstFlockNumber,
+        serviceTech: context.serviceTech,
+        houses: prefillHouseRows(detail),
+      }),
+      context.generatorServiceDate,
+    );
   });
 
   const { complete, saving, editing, error } = useServiceFormSave(farmId, "prebrood", form, {
@@ -77,6 +91,25 @@ export function PrebroodFormView({
 
   function patch(p: Partial<PrebroodForm>) {
     setForm((prev) => pullLoggedHours({ ...prev, ...p }));
+  }
+
+  function rememberServiceDate(generatorServiceDate: string) {
+    queue(formWrite("setGeneratorServiceDate", { farmId, fields: { generatorServiceDate } }));
+  }
+
+  function pickServiceDate(generatorServiceDate: string) {
+    patch({ generatorServiceDate });
+    setFarmServiceDate(generatorServiceDate);
+    // A completed checklist only counts once its changes are saved.
+    if (!editing) rememberServiceDate(generatorServiceDate);
+  }
+
+  function save() {
+    if (editing) {
+      const date = checklistGeneratorServiceDate(form);
+      if (date && date !== checklistGeneratorServiceDate(existing?.payload)) rememberServiceDate(date);
+    }
+    void complete(formForComplete(form, detail, editing));
   }
 
   function patchHouse(houseNumber: number, p: Partial<PrebroodForm["houses"][number]>) {
@@ -205,16 +238,16 @@ export function PrebroodFormView({
             patch({
               generatorServicedOk,
               generatorServiceDate:
-                generatorServicedOk === "yes" ? form.generatorServiceDate || form.date : "",
+                generatorServicedOk === "yes" ? form.generatorServiceDate || farmServiceDate : "",
             })
           }
         />
         {form.generatorServicedOk === "yes" ? (
           <DateField
             id="prebrood-gen-service"
-            label={`Service date (${formatServiceShortDate(form.generatorServiceDate || form.date) || "dd MMM yy"})`}
-            value={form.generatorServiceDate || form.date}
-            onChange={(generatorServiceDate) => patch({ generatorServiceDate })}
+            label={`Service date (${formatServiceShortDate(form.generatorServiceDate) || "dd MMM yy"})`}
+            value={form.generatorServiceDate}
+            onChange={pickServiceDate}
           />
         ) : null}
         <YesNoField
@@ -232,7 +265,7 @@ export function PrebroodFormView({
       </div>
 
       {error ? <p className="mt-3 font-bold text-red-700">{error}</p> : null}
-      <Button className="mt-4 w-full" disabled={saving} onClick={() => void complete(formForComplete(form, detail, editing))}>
+      <Button className="mt-4 w-full" disabled={saving} onClick={save}>
         {saving ? "Saving…" : editing ? "Save changes · Share PDF" : "Complete · Log visit · Share PDF"}
       </Button>
     </div>
